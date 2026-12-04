@@ -1,0 +1,325 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --paper: #f4f3ee;
+  --surface: #ffffff;
+  --ink: #111111;
+  --yellow: #ffdf00;
+  --blue: #3b82f6;
+  --green: #22c55e;
+  --purple: #a855f7;
+  --red: #ef4444;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100%;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: "Space Grotesk", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", monospace;
+  font-synthesis-weight: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+::selection {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+@layer components {
+  .nb-card {
+    @apply border-[3px] border-ink bg-surface shadow-brutal;
+  }
+
+  .nb-btn {
+    @apply select-none rounded-none border-[3px] border-ink bg-surface shadow-brutal transition-[transform,box-shadow,background-color,color] duration-75 ease-out;
+    touch-action: manipulation;
+  }
+
+  .nb-btn:active,
+  .nb-btn.is-active {
+    transform: translate(3px, 3px);
+    box-shadow: 1px 1px 0px #111111;
+  }
+
+  .label-xs {
+    @apply text-[9px] font-extrabold uppercase leading-none tracking-[0.18em] text-ink/55 sm:text-[10px];
+  }
+
+  .key-hint {
+    @apply border-2 border-ink/25 px-1 py-0.5 text-[8px] font-black leading-none text-ink/55;
+  }
+
+  .controller-shell {
+    @apply fixed inset-0 flex h-[100dvh] w-screen select-none flex-col overflow-hidden bg-paper text-ink;
+    padding: max(0.5rem, env(safe-area-inset-top))
+      max(0.5rem, env(safe-area-inset-right))
+      max(0.5rem, env(safe-area-inset-bottom))
+      max(0.5rem, env(safe-area-inset-left));
+  }
+
+  @media (min-width: 640px) {
+    .controller-shell {
+      padding: max(0.75rem, env(safe-area-inset-top))
+        max(0.75rem, env(safe-area-inset-right))
+        max(0.75rem, env(safe-area-inset-bottom))
+        max(0.75rem, env(safe-area-inset-left));
+    }
+  }
+}
+
+@layer utilities {
+  .touch-none-important {
+    touch-action: none;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* The controller is landscape-only. Portrait gets a full-screen gate. */
+.portrait-gate {
+  display: none;
+}
+
+@media screen and (orientation: portrait) {
+  .portrait-gate {
+    display: flex;
+  }
+}
+
+button,
+a,
+input,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:where(button, a, input):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Custom range slider — track 14px, sharp 24x28 yellow thumb           */
+/* ------------------------------------------------------------------ */
+
+.speed-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.speed-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 14px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-sizing: border-box;
+}
+
+.speed-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 28px;
+  margin-top: -10px;
+  background: var(--yellow);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 2px 2px 0px var(--ink);
+  box-sizing: border-box;
+}
+
+.speed-slider::-moz-range-track {
+  width: 100%;
+  height: 14px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-sizing: border-box;
+}
+
+.speed-slider::-moz-range-progress {
+  height: 14px;
+  background: var(--yellow);
+  border-radius: 0;
+}
+
+.speed-slider::-moz-range-thumb {
+  width: 24px;
+  height: 28px;
+  background: var(--yellow);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 2px 2px 0px var(--ink);
+  box-sizing: border-box;
+}
+
+.speed-slider:active::-webkit-slider-thumb {
+  box-shadow: 1px 1px 0px var(--ink);
+}
+
+/* Compact landing for landscape phones and other short viewports. */
+@media screen and (orientation: landscape) and (max-height: 560px) {
+  .landing-header-inner {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .landing-ticker {
+    display: none;
+  }
+
+  .landing-hero {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 18px;
+    padding-top: 12px;
+    padding-bottom: 16px;
+    align-items: start;
+  }
+
+  .landing-hero-eyebrow {
+    padding: 4px 8px;
+    font-size: 8px;
+    letter-spacing: 0.14em;
+  }
+
+  .landing-hero-title {
+    margin-top: 8px;
+    font-size: clamp(1.7rem, 5.4vw, 2.8rem);
+    line-height: 0.92;
+  }
+
+  .landing-hero-copy {
+    margin-top: 8px;
+    max-width: 34rem;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .landing-hero-actions {
+    margin-top: 10px;
+    gap: 8px;
+  }
+
+  .landing-hero-actions > * {
+    flex: 0 1 auto;
+    min-height: 40px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+
+  .landing-hero-note {
+    display: none;
+  }
+
+  .landing-hero-stats {
+    margin-top: 10px;
+    max-width: none;
+  }
+
+  .landing-hero-stats dd {
+    font-size: 1.15rem;
+    line-height: 1.1;
+  }
+
+  .landing-hero-stats dt {
+    font-size: 8px;
+  }
+
+  .landing-preview {
+    max-width: 100%;
+    padding-top: 0;
+    padding-bottom: 0;
+    transform: scale(0.86);
+    transform-origin: top center;
+  }
+}
+
+@media screen and (orientation: landscape) and (max-height: 430px) {
+  .landing-header-inner {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .landing-hero {
+    gap: 14px;
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+
+  .landing-hero-title {
+    margin-top: 6px;
+    font-size: clamp(1.55rem, 4vw, 2.05rem);
+  }
+
+  .landing-hero-copy {
+    display: -webkit-box;
+    margin-top: 6px;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .landing-hero-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .landing-hero-actions > * {
+    min-height: 38px;
+    padding: 8px 12px;
+  }
+
+  .landing-hero-stats {
+    margin-top: 8px;
+  }
+
+  .landing-hero-stats dd {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
