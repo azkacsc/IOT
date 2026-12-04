@@ -60,24 +60,20 @@ body {
     @apply text-[9px] font-extrabold uppercase leading-none tracking-[0.18em] text-ink/55 sm:text-[10px];
   }
 
-  .key-hint {
-    @apply border-2 border-ink/25 px-1 py-0.5 text-[8px] font-black leading-none text-ink/55;
-  }
-
   .controller-shell {
     @apply fixed inset-0 flex h-[100dvh] w-screen select-none flex-col overflow-hidden bg-paper text-ink;
-    padding: max(0.5rem, env(safe-area-inset-top))
-      max(0.5rem, env(safe-area-inset-right))
-      max(0.5rem, env(safe-area-inset-bottom))
-      max(0.5rem, env(safe-area-inset-left));
+    padding: max(1rem, env(safe-area-inset-top))
+      max(1rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-left));
   }
 
-  @media (min-width: 640px) {
+  @media (min-width: 768px) {
     .controller-shell {
-      padding: max(0.75rem, env(safe-area-inset-top))
-        max(0.75rem, env(safe-area-inset-right))
-        max(0.75rem, env(safe-area-inset-bottom))
-        max(0.75rem, env(safe-area-inset-left));
+      padding: max(1.5rem, env(safe-area-inset-top))
+        max(1.5rem, env(safe-area-inset-right))
+        max(1.5rem, env(safe-area-inset-bottom))
+        max(1.5rem, env(safe-area-inset-left));
     }
   }
 }
@@ -128,7 +124,7 @@ button {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 34px;
+  height: 32px;
   margin: 0;
   padding: 0;
   background: transparent;
@@ -238,24 +234,6 @@ button {
     padding-bottom: 9px;
   }
 
-  .landing-hero-note {
-    display: none;
-  }
-
-  .landing-hero-stats {
-    margin-top: 10px;
-    max-width: none;
-  }
-
-  .landing-hero-stats dd {
-    font-size: 1.15rem;
-    line-height: 1.1;
-  }
-
-  .landing-hero-stats dt {
-    font-size: 8px;
-  }
-
   .landing-preview {
     max-width: 100%;
     padding-top: 0;
@@ -302,14 +280,6 @@ button {
   .landing-hero-actions > * {
     min-height: 38px;
     padding: 8px 12px;
-  }
-
-  .landing-hero-stats {
-    margin-top: 8px;
-  }
-
-  .landing-hero-stats dd {
-    font-size: 1rem;
   }
 }
 

@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  DANGER_DISTANCE_CM,
-  DIRECTION_LABEL,
   SPEED_MAX,
   SPEED_MIN,
   SPEED_STEP,
@@ -46,6 +44,7 @@ type LockableOrientation = ScreenOrientation & {
   lock?: (
     orientation: "landscape" | "portrait" | "any" | "natural",
   ) => Promise<void>;
+  unlock?: () => void;
 };
 
 function useFullscreenLandscape() {
@@ -83,6 +82,115 @@ function useFullscreenLandscape() {
   return { request, message };
 }
 
+function DisconnectGlyph({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      className={className}
+    >
+      <path d="M12 3v9" />
+      <path d="M6.2 6.8a8 8 0 1 0 11.6 0" />
+    </svg>
+  );
+}
+
+type ConfirmModalProps = {
+  open: boolean;
+  title: string;
+  body: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  danger?: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
+function ConfirmModal({
+  open,
+  title,
+  body,
+  confirmLabel,
+  cancelLabel = "Batal",
+  danger = false,
+  busy = false,
+  onConfirm,
+  onCancel,
+}: ConfirmModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, busy, onCancel]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-ink/55 p-4"
+      role="presentation"
+      onClick={busy ? undefined : onCancel}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-md border-[3px] border-ink bg-surface p-5 shadow-brutal md:p-6"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <h2 className="text-lg font-black uppercase leading-tight tracking-[-0.02em] md:text-xl">
+            {title}
+          </h2>
+          <span
+            aria-hidden="true"
+            className={`grid h-9 w-9 shrink-0 place-items-center border-[3px] border-ink text-base font-black ${
+              danger ? "bg-accent-red text-white" : "bg-accent-yellow text-ink"
+            }`}
+          >
+            !
+          </span>
+        </div>
+
+        <p className="mt-3 text-[13px] font-medium leading-relaxed text-ink/65 md:text-sm">
+          {body}
+        </p>
+
+        <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            autoFocus
+            className="nb-btn bg-surface px-5 py-3 text-xs font-black uppercase disabled:opacity-60"
+          >
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className={`nb-btn px-5 py-3 text-xs font-black uppercase disabled:opacity-60 ${
+              danger ? "bg-accent-red text-white" : "bg-accent-yellow text-ink"
+            }`}
+          >
+            {busy ? "Memproses…" : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function LeanbotController() {
   const robot = useLeanbot();
   const {
@@ -98,6 +206,7 @@ export function LeanbotController() {
     gripperState,
     error,
     connect,
+    disconnect,
     clearError,
     setSpeed,
     toggleAntiCollision,
@@ -122,25 +231,59 @@ export function LeanbotController() {
         ? deviceName || "Connected"
         : "Connect";
 
-  const connectTone = connected
-    ? "bg-accent-green text-ink"
-    : "bg-accent-yellow text-ink";
-
   const [turnActive, setTurnActive] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
+  const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const turnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { request: requestLandscape, message: landscapeMessage } =
     useFullscreenLandscape();
 
-  useEffect(() => {
-    const orientation = window.screen?.orientation as
-      | LockableOrientation
-      | undefined;
-    if (!orientation?.lock) return;
-    Promise.resolve(orientation.lock("landscape")).catch(() => {
-      // Locking is only permitted in fullscreen; the CTA handles that gesture.
-    });
+  /**
+   * Entering /controller with a full document navigation drops the fullscreen
+   * session that the landing CTA started, and an orientation lock is only
+   * honoured while fullscreen. So we try once on mount, then re-acquire on the
+   * first user gesture (which is what browsers require to enter fullscreen).
+   */
+  const lockLandscape = useCallback(async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen({
+          navigationUI: "hide",
+        });
+      }
+    } catch {
+      // Without a user gesture the browser rejects this; retry on first input.
+      return;
+    }
+
+    try {
+      const orientation = window.screen?.orientation as
+        | LockableOrientation
+        | undefined;
+      await orientation?.lock?.("landscape");
+    } catch {
+      // Some browsers refuse the lock even in fullscreen; the gate still shows.
+    }
   }, []);
+
+  useEffect(() => {
+    void lockLandscape();
+
+    const onFirstGesture = () => {
+      void lockLandscape();
+      window.removeEventListener("pointerdown", onFirstGesture, true);
+      window.removeEventListener("keydown", onFirstGesture, true);
+    };
+
+    window.addEventListener("pointerdown", onFirstGesture, true);
+    window.addEventListener("keydown", onFirstGesture, true);
+    return () => {
+      window.removeEventListener("pointerdown", onFirstGesture, true);
+      window.removeEventListener("keydown", onFirstGesture, true);
+    };
+  }, [lockLandscape]);
 
   useEffect(() => {
     if (!error) return;
@@ -164,8 +307,12 @@ export function LeanbotController() {
     }, 450);
   };
 
-  const handleConnect = () => {
-    if (connected || busyScanning || busyPairing) return;
+  const handleBluetoothCard = () => {
+    if (connected) {
+      setDisconnectOpen(true);
+      return;
+    }
+    if (busyScanning || busyPairing) return;
     void connect();
   };
 
@@ -177,43 +324,84 @@ export function LeanbotController() {
     releaseMotion(pointerId);
   };
 
+  const confirmDisconnect = useCallback(async () => {
+    setBusy(true);
+    try {
+      await disconnect();
+    } finally {
+      setBusy(false);
+      setDisconnectOpen(false);
+    }
+  }, [disconnect]);
+
+  const confirmExit = useCallback(async () => {
+    setBusy(true);
+    try {
+      await disconnect();
+    } catch {
+      // No active connection: still leave the controller cleanly.
+    }
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Fullscreen may already be released by the browser.
+    }
+    try {
+      const orientation = window.screen?.orientation as
+        | LockableOrientation
+        | undefined;
+      orientation?.unlock?.();
+    } catch {
+      // Orientation unlock is best-effort.
+    }
+    window.location.href = "/";
+  }, [disconnect]);
+
   return (
-    <main
-      className="controller-shell"
-      onContextMenu={(event) => event.preventDefault()}
-    >
+    <main className="controller-shell gap-4 md:gap-5">
       {/* ============================================================== */}
-      {/* Top bar: connection / robot status / ultrasonic distance        */}
+      {/* Top bar: connection / robot status / ultrasonic distance / exit  */}
       {/* ============================================================== */}
-      <header className="grid h-[68px] shrink-0 grid-cols-[1.16fr_1fr_0.9fr] gap-2 sm:h-[80px] sm:gap-3">
+      <header className="grid h-16 shrink-0 grid-cols-[1.2fr_1fr_0.9fr_auto] gap-3 md:h-[68px] md:gap-5">
         <button
           type="button"
-          onClick={handleConnect}
-          disabled={busyScanning || busyPairing || connected}
-          className={`nb-btn ${connectTone} flex min-w-0 flex-col items-start justify-between px-2.5 py-2 text-left sm:px-3.5 sm:py-2.5 disabled:cursor-default`}
+          onClick={handleBluetoothCard}
+          disabled={busyScanning || busyPairing}
+          className={`nb-btn flex min-w-0 flex-col items-start justify-between gap-1.5 px-3 py-2 text-left md:px-4 md:py-2.5 disabled:cursor-default ${
+            connected
+              ? "cursor-pointer bg-accent-green text-ink"
+              : "bg-accent-yellow text-ink"
+          }`}
           aria-label={
             connected
-              ? `Bluetooth terhubung ke ${deviceName ?? "Leanbot"}`
+              ? `Putuskan koneksi Bluetooth dari ${deviceName ?? "Leanbot"}`
               : "Hubungkan ke Leanbot lewat Bluetooth"
           }
           aria-busy={busyScanning || busyPairing}
         >
           <span className="flex w-full items-center justify-between gap-2">
-            <span className="text-[8px] font-extrabold uppercase leading-none tracking-[0.18em] text-ink/60 sm:text-[9px]">
+            <span className="text-[8px] font-extrabold uppercase leading-none tracking-[0.18em] text-ink/60 md:text-[9px]">
               Bluetooth
             </span>
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 shrink-0 border border-ink ${
-                busyScanning || busyPairing
-                  ? "animate-blink bg-surface"
-                  : connected
-                    ? "bg-ink"
+            {connected ? (
+              <span className="flex items-center gap-1 text-[8px] font-black uppercase leading-none tracking-[0.1em] text-ink/70 md:text-[9px]">
+                <DisconnectGlyph className="h-3 w-3" />
+                Putuskan
+              </span>
+            ) : (
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 border border-ink ${
+                  busyScanning || busyPairing
+                    ? "animate-blink bg-surface"
                     : "bg-ink/30"
-              }`}
-            />
+                }`}
+              />
+            )}
           </span>
-          <span className="flex w-full min-w-0 items-center gap-1.5">
+          <span className="flex w-full min-w-0 items-center gap-2">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -222,18 +410,18 @@ export function LeanbotController() {
               strokeWidth="2.4"
               strokeLinecap="square"
               strokeLinejoin="miter"
-              className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4"
+              className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4"
             >
               <path d="M7 7l10 10-5 4V3l5 4L7 17" />
             </svg>
-            <span className="truncate text-[13px] font-black uppercase leading-none tracking-[-0.01em] sm:text-base">
+            <span className="truncate text-[12px] font-black uppercase leading-none tracking-[-0.01em] md:text-sm">
               {connectLabel}
             </span>
           </span>
         </button>
 
         <section
-          className="nb-card flex min-w-0 flex-col justify-between px-2.5 py-2 sm:px-3.5 sm:py-2.5"
+          className="nb-card flex min-w-0 flex-col justify-between gap-1.5 px-3 py-2 md:px-4 md:py-2.5"
           aria-label="Status robot"
         >
           <div className="flex items-center justify-between gap-2">
@@ -245,23 +433,21 @@ export function LeanbotController() {
               }`}
             />
           </div>
-          <p className="truncate text-[15px] font-black uppercase leading-none tracking-[-0.015em] tabular-nums sm:text-xl">
+          <p className="truncate text-[14px] font-black uppercase leading-none tracking-[-0.015em] tabular-nums md:text-lg">
             {robotStatus}
           </p>
         </section>
 
         <section
-          className={`flex min-w-0 flex-col justify-between border-[3px] border-ink px-2.5 py-2 shadow-brutal transition-colors duration-150 sm:px-3.5 sm:py-2.5 ${
-            distance.danger
-              ? "bg-accent-red text-white"
-              : "bg-surface text-ink"
+          className={`flex min-w-0 flex-col justify-between gap-1.5 border-[3px] border-ink px-3 py-2 shadow-brutal transition-colors duration-150 md:px-4 md:py-2.5 ${
+            distance.danger ? "bg-accent-red text-white" : "bg-surface text-ink"
           }`}
           aria-label={`Jarak ultrasonik ${distance.text}`}
           aria-live="polite"
         >
           <div className="flex items-center justify-between gap-2">
             <span
-              className={`text-[8px] font-extrabold uppercase leading-none tracking-[0.18em] sm:text-[9px] ${
+              className={`text-[8px] font-extrabold uppercase leading-none tracking-[0.18em] md:text-[9px] ${
                 distance.danger ? "text-white/75" : "text-ink/55"
               }`}
             >
@@ -276,30 +462,32 @@ export function LeanbotController() {
               }`}
             />
           </div>
-          <p className="truncate text-[17px] font-black uppercase leading-none tabular-nums tracking-[-0.02em] sm:text-2xl">
+          <p className="truncate text-[16px] font-black uppercase leading-none tabular-nums tracking-[-0.02em] md:text-xl">
             {distance.text}
           </p>
         </section>
+
+        <button
+          type="button"
+          onClick={() => setExitOpen(true)}
+          aria-label="Keluar dari mode controller"
+          className="nb-btn flex shrink-0 flex-col items-center justify-center gap-1 bg-surface px-3 py-2 text-ink md:px-4"
+        >
+          <span aria-hidden="true" className="text-sm font-black leading-none">
+            ✕
+          </span>
+          <span className="text-[8px] font-black uppercase leading-none tracking-[0.12em] md:text-[9px]">
+            Keluar
+          </span>
+        </button>
       </header>
 
       {/* ============================================================== */}
       {/* Main: left thumb D-Pad / right thumb controls & actuators        */}
       {/* ============================================================== */}
-      <section className="mt-2 grid min-h-0 flex-1 grid-cols-[1.04fr_1fr] gap-2 sm:mt-3 sm:gap-3">
-        <div className="nb-card flex min-h-0 min-w-0 flex-col p-2 sm:p-3">
-          <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2 sm:mb-2">
-            <div className="flex items-center gap-1.5">
-              <span className="h-2 w-2 bg-accent-green" aria-hidden="true" />
-              <h1 className="text-[10px] font-extrabold uppercase leading-none tracking-[0.12em] sm:text-xs">
-                Gerak / D-Pad
-              </h1>
-            </div>
-            <span className="hidden border-2 border-ink/20 px-1.5 py-1 text-[7px] font-extrabold uppercase tracking-[0.12em] text-ink/45 xs:block sm:block">
-              Tahan = jalan
-            </span>
-          </div>
-
-          <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-1.5 sm:gap-2">
+      <section className="grid min-h-0 flex-1 grid-cols-[1.04fr_1fr] gap-4 md:gap-5">
+        <div className="nb-card flex min-h-0 min-w-0 p-3 md:p-4">
+          <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-3 md:gap-4">
             {(Object.keys(DIRECTION_UI) as Direction[]).map((direction) => {
               const ui = DIRECTION_UI[direction];
               const active = activeDirection === direction;
@@ -327,7 +515,7 @@ export function LeanbotController() {
                     handleDirectionRelease(event.pointerId);
                   }}
                   onContextMenu={(event) => event.preventDefault()}
-                  className={`nb-btn relative flex min-h-0 min-w-0 touch-none flex-col items-center justify-center gap-0.5 px-1 py-1 ${
+                  className={`nb-btn flex min-h-0 min-w-0 touch-none flex-col items-center justify-center gap-1 px-1 py-1 ${
                     active
                       ? "is-active bg-accent-green text-ink"
                       : "bg-surface text-ink active:bg-accent-green"
@@ -335,15 +523,12 @@ export function LeanbotController() {
                 >
                   <span
                     aria-hidden="true"
-                    className="text-xl leading-none sm:text-2xl"
+                    className="text-3xl leading-none md:text-4xl"
                   >
                     {ui.glyph}
                   </span>
-                  <span className="text-[9px] font-black uppercase leading-none tracking-[0.06em] sm:text-[11px]">
+                  <span className="text-[11px] font-black uppercase leading-none tracking-[0.04em] md:text-sm">
                     {ui.label}
-                  </span>
-                  <span className="key-hint absolute right-1 top-1 hidden sm:inline-block">
-                    {ui.command}
                   </span>
                 </button>
               );
@@ -353,45 +538,37 @@ export function LeanbotController() {
               type="button"
               onClick={handleTurn}
               aria-label="Putar 360 derajat"
-              className={`nb-btn col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 bg-accent-yellow px-1 py-1 text-ink ${
+              className={`nb-btn col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 bg-accent-yellow px-1 py-1 text-ink ${
                 turnActive
                   ? "is-active bg-accent-blue text-white"
                   : "active:bg-accent-blue active:text-white"
               }`}
             >
-              <span className="text-[15px] font-black leading-none tabular-nums sm:text-lg">
+              <span className="text-xl font-black leading-none tabular-nums md:text-2xl">
                 360°
               </span>
-              <span className="text-[8px] font-extrabold uppercase leading-none tracking-[0.06em] sm:text-[9px]">
+              <span className="text-[9px] font-extrabold uppercase leading-none tracking-[0.08em] md:text-[10px]">
                 Putar
-              </span>
-              <span className="key-hint absolute right-1 top-1 hidden border-ink/25 bg-white/40 text-ink/60 sm:inline-block">
-                T
               </span>
             </button>
           </div>
-
-          <div className="mt-1.5 flex shrink-0 items-center justify-between gap-2 border-t-2 border-ink/15 pt-1.5 text-[7px] font-extrabold uppercase leading-none tracking-[0.08em] text-ink/45 sm:mt-2 sm:text-[8px]">
-            <span>Lepas = Stop otomatis</span>
-            <span className="tabular">Heartbeat H / 300 ms</span>
-          </div>
         </div>
 
-        <div className="flex min-h-0 min-w-0 flex-col gap-2 sm:gap-3">
+        <div className="flex min-h-0 min-w-0 flex-col gap-4 md:gap-5">
           {/* Speed ------------------------------------------------------ */}
-          <section className="nb-card flex shrink-0 flex-col justify-center gap-1 px-2.5 py-2 sm:gap-1.5 sm:px-3.5 sm:py-3">
+          <section className="nb-card flex shrink-0 flex-col justify-center gap-1.5 px-3 py-2.5 md:px-4 md:py-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
                   className="h-2 w-2 border border-ink bg-accent-yellow"
                 />
-                <h2 className="text-[9px] font-extrabold uppercase leading-none tracking-[0.14em] sm:text-[10px]">
-                  Kecepatan Motor
+                <h2 className="text-[10px] font-extrabold uppercase leading-none tracking-[0.16em] md:text-xs">
+                  Kecepatan
                 </h2>
               </div>
               <span
-                className="border-[3px] border-ink bg-ink px-2 py-0.5 text-[15px] font-black leading-none tabular-nums text-accent-yellow sm:px-2.5 sm:py-1 sm:text-xl"
+                className="border-[3px] border-ink bg-ink px-2 py-0.5 text-[15px] font-black leading-none tabular-nums text-accent-yellow md:px-2.5 md:py-1 md:text-xl"
                 aria-live="polite"
               >
                 {speed}
@@ -405,41 +582,26 @@ export function LeanbotController() {
               step={SPEED_STEP}
               value={speed}
               onChange={(event) => setSpeed(Number(event.target.value))}
-              className="speed-slider mt-0.5"
+              className="speed-slider"
               aria-label={`Kecepatan motor: ${speed}`}
               aria-valuetext={`${speed}`}
             />
-
-            <div className="flex items-center justify-between text-[7px] font-extrabold uppercase leading-none tracking-[0.1em] text-ink/35 sm:text-[8px]">
-              <span className="tabular">300</span>
-              <span>Step 50</span>
-              <span className="tabular">2000</span>
-            </div>
           </section>
 
           {/* Toggles ---------------------------------------------------- */}
-          <div className="grid h-[54px] shrink-0 grid-cols-2 gap-2 sm:h-[64px] sm:gap-3">
+          <div className="grid h-14 shrink-0 grid-cols-2 gap-4 md:h-16 md:gap-5">
             <button
               type="button"
               onClick={toggleAntiCollision}
               aria-pressed={antiCollision}
-              className={`nb-btn flex min-h-0 min-w-0 items-center justify-between gap-1.5 px-2.5 py-1.5 text-left ${
+              className={`nb-btn flex min-h-0 min-w-0 items-center justify-between gap-2 px-3 py-2 text-left md:px-4 ${
                 antiCollision
                   ? "bg-accent-blue text-white"
                   : "bg-surface text-ink"
               }`}
             >
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span
-                  className={`text-[7px] font-extrabold uppercase leading-none tracking-[0.11em] ${
-                    antiCollision ? "text-white/65" : "text-ink/45"
-                  }`}
-                >
-                  Ultrasonik Guard
-                </span>
-                <span className="truncate text-[10px] font-black uppercase leading-none sm:text-xs">
-                  Anti-Tabrak: {antiCollision ? "ON" : "OFF"}
-                </span>
+              <span className="text-xs font-black uppercase leading-none tracking-[0.02em] md:text-sm">
+                Anti-Tabrak
               </span>
               <span
                 aria-hidden="true"
@@ -457,23 +619,14 @@ export function LeanbotController() {
               type="button"
               onClick={toggleLineFollow}
               aria-pressed={lineFollow}
-              className={`nb-btn flex min-h-0 min-w-0 items-center justify-between gap-1.5 px-2.5 py-1.5 text-left ${
+              className={`nb-btn flex min-h-0 min-w-0 items-center justify-between gap-2 px-3 py-2 text-left md:px-4 ${
                 lineFollow
                   ? "bg-accent-purple text-white"
                   : "bg-surface text-ink"
               }`}
             >
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span
-                  className={`text-[7px] font-extrabold uppercase leading-none tracking-[0.11em] ${
-                    lineFollow ? "text-white/65" : "text-ink/45"
-                  }`}
-                >
-                  Sensor Garis
-                </span>
-                <span className="truncate text-[10px] font-black uppercase leading-none sm:text-xs">
-                  Line Follow: {lineFollow ? "ON" : "OFF"}
-                </span>
+              <span className="text-xs font-black uppercase leading-none tracking-[0.02em] md:text-sm">
+                Line Follow
               </span>
               <span
                 aria-hidden="true"
@@ -489,34 +642,20 @@ export function LeanbotController() {
           </div>
 
           {/* Actuators -------------------------------------------------- */}
-          <div className="grid min-h-0 flex-1 grid-cols-[1fr_1fr_0.8fr] gap-2 sm:gap-3">
+          <div className="grid min-h-0 flex-1 grid-cols-[1fr_1fr_0.8fr] gap-4 md:gap-5">
             <button
               type="button"
               onClick={openGripper}
               aria-pressed={gripperState === "open"}
               aria-label="Buka capit (O)"
-              className={`nb-btn relative flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1 ${
+              className={`nb-btn flex min-h-0 min-w-0 items-center justify-center px-1 py-1 ${
                 gripperState === "open"
                   ? "bg-accent-purple text-white"
                   : "bg-surface text-ink active:bg-accent-purple active:text-white"
               }`}
             >
-              <span
-                className={`text-[8px] font-extrabold uppercase leading-none tracking-[0.12em] ${
-                  gripperState === "open" ? "text-white/60" : "text-ink/40"
-                }`}
-              >
-                Capit
-              </span>
-              <span className="text-[12px] font-black uppercase leading-none sm:text-base">
-                Buka
-              </span>
-              <span
-                className={`key-hint absolute right-1 top-1 hidden sm:inline-block ${
-                  gripperState === "open" ? "border-white/30 text-white/60" : ""
-                }`}
-              >
-                O
+              <span className="text-[13px] font-black uppercase leading-none md:text-base">
+                Buka Capit
               </span>
             </button>
 
@@ -525,28 +664,14 @@ export function LeanbotController() {
               onClick={closeGripper}
               aria-pressed={gripperState === "closed"}
               aria-label="Tutup capit (C)"
-              className={`nb-btn relative flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1 ${
+              className={`nb-btn flex min-h-0 min-w-0 items-center justify-center px-1 py-1 ${
                 gripperState === "closed"
                   ? "bg-accent-purple text-white"
                   : "bg-surface text-ink active:bg-accent-purple active:text-white"
               }`}
             >
-              <span
-                className={`text-[8px] font-extrabold uppercase leading-none tracking-[0.12em] ${
-                  gripperState === "closed" ? "text-white/60" : "text-ink/40"
-                }`}
-              >
-                Capit
-              </span>
-              <span className="text-[12px] font-black uppercase leading-none sm:text-base">
-                Tutup
-              </span>
-              <span
-                className={`key-hint absolute right-1 top-1 hidden sm:inline-block ${
-                  gripperState === "closed" ? "border-white/30 text-white/60" : ""
-                }`}
-              >
-                C
+              <span className="text-[13px] font-black uppercase leading-none md:text-base">
+                Tutup Capit
               </span>
             </button>
 
@@ -554,19 +679,10 @@ export function LeanbotController() {
               type="button"
               onClick={stopMotion}
               aria-label="Emergency stop (S)"
-              className="nb-btn relative flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 bg-accent-red px-1 py-1 text-white active:bg-accent-red"
+              className="nb-btn flex min-h-0 min-w-0 items-center justify-center bg-accent-red px-1 py-1 text-white active:bg-accent-red"
             >
-              <span
-                aria-hidden="true"
-                className="grid h-4 w-4 place-items-center border-2 border-white text-[6px] leading-none sm:h-5 sm:w-5 sm:text-[7px]"
-              >
-                ■
-              </span>
-              <span className="text-[12px] font-black uppercase leading-none sm:text-base">
+              <span className="text-[15px] font-black uppercase leading-none md:text-lg">
                 Stop
-              </span>
-              <span className="absolute right-1 top-1 hidden border-2 border-white/30 px-1 py-0.5 text-[8px] font-black leading-none text-white/55 sm:inline-block">
-                S
               </span>
             </button>
           </div>
@@ -577,7 +693,7 @@ export function LeanbotController() {
       {error ? (
         <div
           role="alert"
-          className="fixed bottom-3 left-1/2 z-50 flex w-[min(92vw,560px)] -translate-x-1/2 items-start gap-3 border-[3px] border-ink bg-accent-red p-3 text-white shadow-brutal animate-slide-in sm:bottom-4 sm:p-4"
+          className="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,560px)] -translate-x-1/2 items-start gap-3 border-[3px] border-ink bg-accent-red p-3 text-white shadow-brutal animate-slide-in md:bottom-6 md:p-4"
         >
           <span
             aria-hidden="true"
@@ -585,7 +701,7 @@ export function LeanbotController() {
           >
             !
           </span>
-          <p className="min-w-0 flex-1 text-[11px] font-bold leading-snug sm:text-xs">
+          <p className="min-w-0 flex-1 text-[11px] font-bold leading-snug md:text-xs">
             {error}
           </p>
           <button
@@ -598,6 +714,29 @@ export function LeanbotController() {
           </button>
         </div>
       ) : null}
+
+      {/* Exit confirmation -------------------------------------------- */}
+      <ConfirmModal
+        open={exitOpen}
+        danger
+        busy={busy}
+        title="Keluar dari mode controller?"
+        body="Koneksi robot akan dihentikan dan orientasi layar dikembalikan."
+        confirmLabel="Ya, Keluar"
+        onConfirm={() => void confirmExit()}
+        onCancel={() => setExitOpen(false)}
+      />
+
+      {/* Bluetooth disconnect confirmation ---------------------------- */}
+      <ConfirmModal
+        open={disconnectOpen}
+        busy={busy}
+        title={`Putuskan koneksi Bluetooth dari ${deviceName ?? "Leanbot"}?`}
+        body="Perintah stop dikirim lebih dulu, lalu robot terputus dan kembali ke status siap dihubungkan."
+        confirmLabel="Putuskan"
+        onConfirm={() => void confirmDisconnect()}
+        onCancel={() => setDisconnectOpen(false)}
+      />
 
       {/* ============================================================== */}
       {/* Portrait gate — forced landscape mode                            */}

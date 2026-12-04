@@ -271,7 +271,48 @@ export function useLeanbot() {
       notifyHandlerRef.current = null;
     }
     notifyCharRef.current = null;
+    writeCharRef.current = null;
+    deviceRef.current = null;
   }, [stopHeartbeat]);
+
+  /**
+   * Intentional disconnect used by the controller exit flow and the
+   * Bluetooth card toggle: stop motion first, detach the disconnect listener
+   * (so the user does not get a spurious "connection lost" toast), then drop
+   * the GATT link and reset every piece of UI state back to "ready".
+   */
+  const disconnect = useCallback(async () => {
+    stopHeartbeat();
+    activeMotionRef.current = null;
+    setActiveDirection(null);
+
+    // Best-effort stop command; never let a stalled write block the teardown.
+    await Promise.race([
+      sendRaw("S\n"),
+      new Promise<void>((resolve) => setTimeout(resolve, 500)),
+    ]);
+
+    const reconnectListener = reconnectHandlerRef.current;
+    if (reconnectListener) {
+      reconnectListener.device.removeEventListener(
+        "gattserverdisconnected",
+        reconnectListener.handler,
+      );
+      reconnectHandlerRef.current = null;
+    }
+
+    const device = deviceRef.current;
+    try {
+      if (device?.gatt?.connected) device.gatt.disconnect();
+    } catch {
+      // Already disconnected: nothing left to release.
+    }
+
+    teardown();
+    setDeviceName(null);
+    setPhase("idle");
+    setRobotStatus("Standby");
+  }, [sendRaw, stopHeartbeat, teardown]);
 
   const connect = useCallback(async () => {
     if (phase === "scanning" || phase === "pairing") return;
@@ -498,6 +539,7 @@ export function useLeanbot() {
     gripperState,
     error,
     connect,
+    disconnect,
     clearError,
     setSpeed,
     toggleAntiCollision,

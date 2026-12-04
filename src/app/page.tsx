@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { OpenControllerButton } from "@/components/OpenControllerButton";
 
 export const metadata: Metadata = {
@@ -48,7 +47,7 @@ const FEATURES = [
   {
     index: "04",
     title: "Offline cache total",
-    body: "Service Worker mem-precache /, /controller, dan seluruh chunk statis. Pasang sebagai PWA, lalu buka controller tanpa internet sama sekali.",
+    body: "Service Worker menyimpan /controller beserta seluruh chunk-nya, jadi control deck tetap terbuka tanpa internet. Halaman pengantar ini tetap butuh koneksi.",
     tag: "SW / MANIFEST",
     accent: "bg-accent-purple text-white",
   },
@@ -114,8 +113,8 @@ export default function HomePage() {
       {/* Nav                                                              */}
       {/* ---------------------------------------------------------------- */}
       <header className="border-b-[3px] border-ink">
-        <div className="landing-header-inner mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link
+        <div className="landing-header-inner mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4 md:px-12 md:py-5">
+          <a
             href="/"
             className="group flex items-center gap-3"
             aria-label="Leanbot BLE Controller — beranda"
@@ -131,7 +130,7 @@ export default function HomePage() {
                 BLE Control Deck / 01
               </span>
             </span>
-          </Link>
+          </a>
 
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden items-center gap-2 border-[3px] border-ink bg-surface px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.16em] sm:inline-flex">
@@ -161,11 +160,11 @@ export default function HomePage() {
         {/* -------------------------------------------------------------- */}
         {/* Hero                                                           */}
         {/* -------------------------------------------------------------- */}
-        <section className="landing-hero mx-auto grid max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:py-20">
+        <section className="landing-hero mx-auto grid max-w-6xl items-center gap-10 px-6 py-10 md:px-12 md:py-16 lg:grid-cols-[1.04fr_0.96fr] lg:gap-16">
           <div>
             <div className="landing-hero-eyebrow inline-flex items-center gap-2 border-[3px] border-ink bg-surface px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.18em] shadow-brutal-sm sm:text-[10px]">
               <span className="h-2 w-2 bg-accent-blue" />
-              Web Bluetooth · No server · PWA
+              Web Bluetooth · Tanpa server
             </div>
 
             <h1 className="landing-hero-title mt-5 text-[clamp(2.7rem,7vw,5.6rem)] font-black uppercase leading-[0.88] tracking-[-0.055em]">
@@ -179,12 +178,9 @@ export default function HomePage() {
             </h1>
 
             <p className="landing-hero-copy mt-6 max-w-xl text-[15px] font-medium leading-relaxed text-ink/70 sm:text-base">
-              Satu browser, satu robot. Kirim perintah serial langsung lewat BLE,
-              baca jarak ultrasonik real-time, dan tetap buka{" "}
-              <code className="border-2 border-ink bg-surface px-1.5 py-0.5 text-[0.85em] font-bold text-ink">
-                /controller
-              </code>{" "}
-              saat internet mati. Semua aset sudah tersimpan offline.
+              Kirim perintah serial langsung ke Leanbot lewat Web Bluetooth,
+              pantau jarak ultrasonik real-time, lalu kendalikan motor dan capit
+              dari satu tab.
             </p>
 
             <div className="landing-hero-actions mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -199,33 +195,6 @@ export default function HomePage() {
                 </span>
               </a>
             </div>
-
-            <p className="landing-hero-note mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ink/45">
-              <span className="inline-block h-1.5 w-1.5 bg-ink/40" />
-              Fullscreen + landscape lock dicoba otomatis. Fallback aman tersedia.
-            </p>
-
-            <dl className="landing-hero-stats mt-8 grid max-w-lg grid-cols-3 gap-0 border-[3px] border-ink bg-surface shadow-brutal">
-              {[
-                { value: "02", label: "Halaman" },
-                { value: "300–2000", label: "Speed" },
-                { value: "100%", label: "Offline" },
-              ].map((stat, index) => (
-                <div
-                  key={stat.label}
-                  className={`px-3 py-3 sm:px-4 ${
-                    index > 0 ? "border-l-[3px] border-ink" : ""
-                  }`}
-                >
-                  <dt className="text-[8px] font-extrabold uppercase tracking-[0.16em] text-ink/50 sm:text-[9px]">
-                    {stat.label}
-                  </dt>
-                  <dd className="mt-1 text-base font-black tabular-nums sm:text-xl">
-                    {stat.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
           </div>
 
           {/* Static control deck preview — intentionally non-interactive. */}
@@ -352,7 +321,7 @@ export default function HomePage() {
         {/* Capabilities                                                   */}
         {/* -------------------------------------------------------------- */}
         <section id="sistem" className="border-t-[3px] border-ink">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mx-auto max-w-6xl px-6 py-10 md:px-12 md:py-16">
             <div className="flex flex-col justify-between gap-4 border-b-[3px] border-ink pb-6 sm:flex-row sm:items-end">
               <div>
                 <p className="label-xs">Sistem / 01</p>
@@ -368,7 +337,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div className="mt-8 grid gap-5 sm:grid-cols-2">
               {FEATURES.map((feature) => (
                 <article
                   key={feature.index}
@@ -402,7 +371,7 @@ export default function HomePage() {
         {/* Protocol                                                       */}
         {/* -------------------------------------------------------------- */}
         <section className="border-t-[3px] border-ink bg-surface">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mx-auto max-w-6xl px-6 py-10 md:px-12 md:py-16">
             <div className="grid gap-8 lg:grid-cols-[0.78fr_1.22fr] lg:gap-12">
               <div>
                 <p className="label-xs">Protokol / 02</p>
@@ -491,7 +460,7 @@ export default function HomePage() {
         {/* Steps                                                          */}
         {/* -------------------------------------------------------------- */}
         <section className="border-t-[3px] border-ink">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mx-auto max-w-6xl px-6 py-10 md:px-12 md:py-16">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
                 <p className="label-xs">Urutan / 03</p>
@@ -507,7 +476,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-8 grid gap-4 md:grid-cols-3">
+            <div className="mt-8 grid gap-5 md:grid-cols-3">
               {STEPS.map((step, index) => (
                 <article
                   key={step.number}
@@ -537,7 +506,7 @@ export default function HomePage() {
               ))}
             </div>
 
-            <div className="mt-4 grid gap-4 border-[3px] border-ink bg-accent-yellow p-5 shadow-brutal sm:grid-cols-[1fr_auto] sm:items-center sm:p-6">
+            <div className="mt-5 grid gap-5 border-[3px] border-ink bg-accent-yellow p-5 shadow-brutal sm:grid-cols-[1fr_auto] sm:items-center sm:p-6">
               <div>
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-ink/50">
                   Kompatibilitas
@@ -555,7 +524,7 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t-[3px] border-ink bg-ink text-paper">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 text-[9px] font-bold uppercase tracking-[0.16em] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-6 text-[9px] font-bold uppercase tracking-[0.16em] sm:flex-row sm:items-center sm:justify-between md:px-12">
           <div className="flex items-center gap-3">
             <span className="grid h-8 w-8 place-items-center border-2 border-paper bg-accent-yellow text-[10px] font-black text-ink">
               LB
@@ -563,9 +532,9 @@ export default function HomePage() {
             <span>Leanbot BLE Controller / V1.0</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-paper/50">
-            <Link className="hover:text-accent-yellow" href="/controller">
+            <a className="hover:text-accent-yellow" href="/controller">
               /controller
-            </Link>
+            </a>
             <span>Next.js · Static Export · PWA</span>
             <span className="flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 bg-accent-green" />

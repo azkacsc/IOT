@@ -1,27 +1,24 @@
 /*
- * Leanbot BLE Controller — offline service worker
- * ------------------------------------------------
- * The build injects a content-derived version into __BUILD_VERSION__.
- * Installing this file also installs /sw-manifest.json, which lists every
- * generated route and hashed static asset. Both / and /controller are
- * navigations served cache-first, so the controller keeps working with the
- * web server stopped or the device completely offline.
+ * Leanbot BLE Controller — controller-only offline service worker
+ * ---------------------------------------------------------------
+ * The landing page (/) is intentionally online-only: it is never cached and
+ * every request for it goes straight to the network.
+ *
+ * The controller (/controller) is the offline surface. On install this worker
+ * caches the controller document plus its own static dependencies, and at
+ * runtime it serves controller navigations cache-first with a background
+ * network revalidation, so Back / Forward keep working when the signal drops.
  */
 
-const BUILD_VERSION = "__BUILD_VERSION__";
-const CACHE_PREFIX = "leanbot-static-";
-const CACHE_NAME = `${CACHE_PREFIX}${BUILD_VERSION}`;
-const MANIFEST_URL = "/sw-manifest.json";
-
-const CORE_URLS = [
-  "/",
-  "/index.html",
+const CACHE_NAME = "leanbot-controller-v4";
+const CACHE_PREFIX = "leanbot-";
+const MANIFEST_URL = "/manifest.json";
+const CONTROLLER_PATH = "/controller";
+const CONTROLLER_ALIASES = [
   "/controller",
+  "/controller/",
   "/controller.html",
-  "/manifest.json",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/apple-touch-icon.png",
+  "/controller/index.html",
 ];
 
 const OFFLINE_FALLBACK = `<!doctype html>
@@ -45,49 +42,153 @@ const OFFLINE_FALLBACK = `<!doctype html>
   <div class="card">
     <div class="tag">Leanbot / Offline</div>
     <h1>Controller belum tersimpan.</h1>
-    <p>Buka halaman controller satu kali saat online agar service worker dapat mem-precache semua aset. Setelah itu, halaman ini bekerja penuh tanpa server.</p>
+    <p>Buka halaman controller satu kali saat online agar service worker dapat menyimpan seluruh asetnya. Setelah itu, halaman ini bekerja penuh tanpa server.</p>
     <a href="/controller">Coba buka /controller</a>
   </div>
 </body>
 </html>`;
 
-async function readPrecacheList() {
-  try {
-    const response = await fetch(`${MANIFEST_URL}?v=${BUILD_VERSION}`, {
-      cache: "no-store",
-    });
-    if (!response.ok) return [];
-    const data = await response.json();
-    return Array.isArray(data.files) ? data.files : [];
-  } catch {
-    return [];
-  }
+function isControllerPath(pathname) {
+  const path = pathname.replace(/\/{2,}/g, "/");
+  return (
+    path === "/controller" ||
+    path === "/controller/" ||
+    path === "/controller.html" ||
+    path === "/controller/index.html"
+  );
 }
 
-async function precacheAll(urls) {
-  const cache = await caches.open(CACHE_NAME);
-  const unique = Array.from(new Set(urls));
-  await Promise.all(
-    unique.map(async (url) => {
-      try {
-        const response = await fetch(new Request(url, { cache: "reload" }), {
-          credentials: "same-origin",
-        });
-        if (response && response.ok) {
-          await cache.put(new Request(url), response);
-        }
-      } catch {
-        // A single missing asset must not abort the whole installation.
-      }
-    }),
+function isStaticAsset(pathname) {
+  if (pathname.startsWith("/_next/static/")) return true;
+  if (pathname.startsWith("/icons/")) return true;
+  return /\.(?:css|js|mjs|json|webmanifest|woff2?|ttf|otf|eot|png|jpe?g|gif|svg|webp|avif|ico)$/i.test(
+    pathname,
   );
+}
+
+function isSameOrigin(url) {
+  return url.origin === self.location.origin;
+}
+
+async function cacheRequest(cache, url) {
+  const response = await fetch(
+    new Request(url, { cache: "reload", credentials: "same-origin" }),
+  );
+  if (!response || !response.ok) return null;
+  if (response.type !== "basic" && response.type !== "default") return null;
+  await cache.put(new Request(url), response.clone());
+  return response;
+}
+
+/* Pull same-origin script / link targets out of the exported controller HTML. */
+function collectHtmlAssets(html, base) {
+  const assets = new Set();
+  const pattern = /(?:src|href)=["']([^"']+)["']/g;
+  let match;
+  while ((match = pattern.exec(html)) !== null) {
+    try {
+      const url = new URL(match[1], base);
+      if (!isSameOrigin(url)) continue;
+      if (
+        url.pathname.startsWith("/_next/static/") ||
+        url.pathname.startsWith("/icons/")
+      ) {
+        assets.add(url.pathname);
+      }
+    } catch {
+      // Ignore malformed attributes in the exported markup.
+    }
+  }
+  return assets;
+}
+
+/* Self-hosted fonts are only referenced from CSS, so parse one level deeper. */
+function collectCssAssets(css, base) {
+  const assets = new Set();
+  const pattern = /url\((["']?)([^)"']+)\1\)/g;
+  let match;
+  while ((match = pattern.exec(css)) !== null) {
+    try {
+      const url = new URL(match[2], base);
+      if (!isSameOrigin(url)) continue;
+      if (url.protocol === "data:") continue;
+      assets.add(url.pathname);
+    } catch {
+      // Skip data URIs and malformed URLs.
+    }
+  }
+  return assets;
+}
+
+async function precacheController(cache) {
+  let html = null;
+
+  for (const alias of CONTROLLER_ALIASES) {
+    try {
+      const response = await fetch(
+        new Request(alias, { cache: "reload", credentials: "same-origin" }),
+      );
+      if (!response || !response.ok) continue;
+      html = await response.text();
+      const contentType =
+        response.headers.get("content-type") ?? "text/html; charset=utf-8";
+      const headers = { "Content-Type": contentType };
+      await cache.put(new Request(alias), new Response(html, { headers }));
+      if (alias !== CONTROLLER_PATH) {
+        await cache.put(
+          new Request(CONTROLLER_PATH),
+          new Response(html, { headers }),
+        );
+      }
+      break;
+    } catch {
+      // Try the next alias (clean URL, trailing slash, .html, ...).
+    }
+  }
+
+  if (!html) return;
+
+  const queue = Array.from(
+    collectHtmlAssets(html, new URL(CONTROLLER_PATH, self.location.origin)),
+  );
+  const seen = new Set();
+
+  while (queue.length > 0) {
+    const path = queue.shift();
+    if (!path || seen.has(path)) continue;
+    seen.add(path);
+
+    try {
+      const response = await cacheRequest(cache, path);
+      if (response && path.endsWith(".css")) {
+        const css = await response.clone().text();
+        for (const dependency of collectCssAssets(
+          css,
+          new URL(path, self.location.origin),
+        )) {
+          if (!seen.has(dependency)) queue.push(dependency);
+        }
+      }
+    } catch {
+      // One missing asset must not abort the installation.
+    }
+  }
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      const manifestFiles = await readPrecacheList();
-      await precacheAll([...CORE_URLS, ...manifestFiles]);
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        await cacheRequest(cache, MANIFEST_URL);
+      } catch {
+        // Manifest is nice to have; the controller document still installs.
+      }
+      try {
+        await precacheController(cache);
+      } catch {
+        // Keep the worker installable even if the shell cannot be fetched.
+      }
       await self.skipWaiting();
     })(),
   );
@@ -113,58 +214,57 @@ self.addEventListener("message", (event) => {
   }
 });
 
-async function findNavigation(cache, url) {
-  const pathname = url.pathname.replace(/\/{2,}/g, "/");
-  const candidates = [pathname];
-
-  if (pathname === "/" || pathname === "/index.html") {
-    candidates.push("/", "/index.html");
-  } else if (pathname.startsWith("/controller")) {
-    candidates.push("/controller", "/controller.html");
-  } else {
-    candidates.push(pathname.replace(/\/$/, ""), `${pathname.replace(/\/$/, "")}.html`);
-  }
-
-  candidates.push("/", "/index.html", "/controller", "/controller.html");
-
-  for (const candidate of Array.from(new Set(candidates))) {
-    if (!candidate) continue;
-    const hit = await cache.match(candidate, { ignoreSearch: true });
+async function matchController(cache) {
+  for (const alias of CONTROLLER_ALIASES) {
+    const hit = await cache.match(alias, { ignoreSearch: true });
     if (hit) return hit;
   }
   return null;
 }
 
-async function refreshNavigation(cache, request) {
+async function revalidateController(cache, request) {
   try {
-    const response = await fetch(request);
-    if (response && response.ok) {
-      const pathname = new URL(request.url).pathname;
-      await cache.put(new Request(pathname), response.clone());
+    const response = await fetch(request, { cache: "no-store" });
+    if (
+      response &&
+      response.ok &&
+      (response.type === "basic" || response.type === "default")
+    ) {
+      await cache.put(new Request(CONTROLLER_PATH), response.clone());
     }
   } catch {
-    // Offline: the cached navigation already served the request.
+    // Offline: the cached controller already answered the navigation.
   }
 }
 
-async function handleNavigation(event) {
+async function handleControllerNavigation(event) {
+  const request = event.request;
+  const url = new URL(request.url);
+  const isRsc = url.searchParams.has("_rsc");
   const cache = await caches.open(CACHE_NAME);
-  const cached = await findNavigation(cache, new URL(event.request.url));
 
+  const cached = await matchController(cache);
   if (cached) {
-    event.waitUntil(refreshNavigation(cache, event.request));
+    if (!isRsc) event.waitUntil(revalidateController(cache, request));
     return cached;
   }
 
   try {
-    const response = await fetch(event.request);
-    if (response && response.ok) {
-      const pathname = new URL(event.request.url).pathname;
-      event.waitUntil(cache.put(new Request(pathname), response.clone()));
+    const response = await fetch(request);
+    if (
+      response &&
+      response.ok &&
+      (response.type === "basic" || response.type === "default")
+    ) {
+      if (!isRsc) {
+        event.waitUntil(
+          cache.put(new Request(CONTROLLER_PATH), response.clone()),
+        );
+      }
     }
     return response;
   } catch {
-    const fallback = await cache.match("/controller.html", { ignoreSearch: true });
+    const fallback = await matchController(cache);
     if (fallback) return fallback;
     return new Response(OFFLINE_FALLBACK, {
       status: 200,
@@ -202,14 +302,30 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname === "/sw.js" || url.pathname === MANIFEST_URL) return;
+  if (!isSameOrigin(url)) return;
+
+  const pathname = url.pathname.replace(/\/{2,}/g, "/");
+  if (pathname === "/sw.js" || pathname === "/sw-manifest.json") return;
   if (request.headers.has("range")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(handleNavigation(event));
+    if (isControllerPath(pathname)) {
+      // Controller navigations: cache-first with network revalidate.
+      event.respondWith(handleControllerNavigation(event));
+      return;
+    }
+    // Landing and any other document: network-only, never written to cache.
+    event.respondWith(fetch(request));
     return;
   }
 
-  event.respondWith(handleAsset(event));
+  // React Server Component navigation payloads (_rsc) are left untouched: they
+  // must never be answered with the cached controller HTML document. Online
+  // they go straight to the network; offline the router falls back to a hard
+  // navigation, which the handler above serves from cache.
+  if (url.searchParams.has("_rsc")) return;
+
+  if (isStaticAsset(pathname)) {
+    event.respondWith(handleAsset(event));
+  }
 });

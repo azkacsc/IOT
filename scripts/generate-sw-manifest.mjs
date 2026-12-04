@@ -94,17 +94,14 @@ async function main() {
   await fs.writeFile(MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
 
   const template = await fs.readFile(SW_FILE, "utf8");
-  if (!template.includes("__BUILD_VERSION__")) {
-    throw new Error(
-      "[sw-manifest] Placeholder __BUILD_VERSION__ tidak ditemukan di out/sw.js.",
-    );
+
+  if (template.includes("__BUILD_VERSION__")) {
+    const sw = template.replaceAll("__BUILD_VERSION__", version);
+    await fs.writeFile(SW_FILE, sw, "utf8");
   }
 
-  const sw = template.replaceAll("__BUILD_VERSION__", version);
-  await fs.writeFile(SW_FILE, sw, "utf8");
-
   console.log(
-    `[sw-manifest] v${version} — ${files.length} URL / ${entries.length} file dicache.`,
+    `[sw-manifest] v${version} — ${files.length} URL / ${entries.length} file terdaftar.`,
   );
 }
 
