@@ -17,32 +17,12 @@ import {
 
 const DIRECTION_UI: Record<
   Direction,
-  { glyph: string; label: string; command: string; grid: string }
+  { glyph: string; label: string; command: string; place: string }
 > = {
-  forward: {
-    glyph: "▲",
-    label: "Forward",
-    command: "F",
-    grid: "col-start-2 row-start-1",
-  },
-  left: {
-    glyph: "↺",
-    label: "Left",
-    command: "L",
-    grid: "col-start-1 row-start-2",
-  },
-  right: {
-    glyph: "↻",
-    label: "Right",
-    command: "R",
-    grid: "col-start-3 row-start-2",
-  },
-  backward: {
-    glyph: "▼",
-    label: "Backward",
-    command: "B",
-    grid: "col-start-2 row-start-3",
-  },
+  forward: { glyph: "▲", label: "Forward", command: "F", place: "col-start-2 row-start-1" },
+  backward: { glyph: "▼", label: "Backward", command: "B", place: "col-start-2 row-start-3" },
+  left: { glyph: "↺", label: "Left", command: "L", place: "col-start-1 row-start-2" },
+  right: { glyph: "↻", label: "Right", command: "R", place: "col-start-3 row-start-2" },
 };
 
 /**
@@ -89,20 +69,36 @@ function useScreenLock() {
   return { locked, lock, unlock, message };
 }
 
-function DisconnectGlyph({ className = "" }: { className?: string }) {
+function BluetoothIcon({ className = "" }: { className?: string }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.2"
+      strokeWidth="2.4"
       strokeLinecap="square"
       strokeLinejoin="miter"
       className={className}
     >
-      <path d="M12 3v9" />
-      <path d="M6.2 6.8a8 8 0 1 0 11.6 0" />
+      <path d="M7 7l10 10-5 4V3l5 4L7 17" />
+    </svg>
+  );
+}
+
+function ChevronIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      className={className}
+    >
+      <path d="M6 9l6 6 6-6" />
     </svg>
   );
 }
@@ -131,6 +127,25 @@ function LockGlyph({
       ) : (
         <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0" />
       )}
+    </svg>
+  );
+}
+
+function ExitGlyph({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      className={className}
+    >
+      <path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4" />
+      <path d="M4 12h11" />
+      <path d="M11 8l4 4-4 4" />
     </svg>
   );
 }
@@ -249,7 +264,7 @@ export function LeanbotController() {
     startMotion,
     releaseMotion,
     stopMotion,
-    turn360,
+    turn180,
     openGripper,
     closeGripper,
   } = robot;
@@ -264,7 +279,7 @@ export function LeanbotController() {
       ? "Pairing..."
       : connected
         ? deviceName || "Connected"
-        : "Connect";
+        : "BLE";
 
   const [turnActive, setTurnActive] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
@@ -315,7 +330,7 @@ export function LeanbotController() {
   }, []);
 
   const handleTurn = () => {
-    turn360();
+    turn180();
     setTurnActive(true);
     if (turnTimerRef.current) clearTimeout(turnTimerRef.current);
     turnTimerRef.current = setTimeout(() => {
@@ -362,114 +377,118 @@ export function LeanbotController() {
     window.location.assign("/");
   }, [disconnect, unlockLandscape]);
 
+  /**
+   * A held movement pad — forwarded to startMotion while the pointer is down and
+   * released on up/leave/cancel. The four directions form the D-pad cross.
+   */
+  const movePad = (direction: Direction) => {
+    const ui = DIRECTION_UI[direction];
+    const active = activeDirection === direction;
+    return (
+      <button
+        key={direction}
+        type="button"
+        aria-label={`${ui.label}, hold to move`}
+        aria-pressed={active}
+        data-command={ui.command}
+        onPointerDown={(event) => {
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          event.preventDefault();
+          handleDirectionStart(direction, event.pointerId);
+        }}
+        onPointerUp={(event) => {
+          event.preventDefault();
+          handleDirectionRelease(event.pointerId);
+        }}
+        onPointerLeave={(event) => {
+          handleDirectionRelease(event.pointerId);
+        }}
+        onPointerCancel={(event) => {
+          handleDirectionRelease(event.pointerId);
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+        className={`nb-btn flex min-h-0 min-w-0 touch-none flex-col items-center justify-center gap-[1.2cqmin] ${ui.place} ${
+          active
+            ? "is-active bg-accent-green text-ink"
+            : "bg-surface text-ink active:bg-accent-green"
+        }`}
+      >
+        <span aria-hidden="true" className="text-[7cqmin] leading-none">
+          {ui.glyph}
+        </span>
+        <span className="text-[2.4cqmin] font-black uppercase leading-none tracking-[0.02em]">
+          {ui.label}
+        </span>
+      </button>
+    );
+  };
+
   return (
-    <main className="controller-shell gap-4 md:gap-5">
-      {/* ============================================================== */}
-      {/* Top bar: connection / robot status / ultrasonic distance / exit  */}
-      {/* ============================================================== */}
-      <header className="grid h-16 shrink-0 grid-cols-[1.2fr_1fr_0.9fr_auto_auto] gap-3 md:h-[68px] md:gap-5">
+    <main className="controller-shell p-0 [container-type:size]">
+      {/* ================================================================ */}
+      {/* Top panel — flush to the top edge, its top border cut off          */}
+      {/* ================================================================ */}
+      <header className="relative z-10 flex shrink-0 items-stretch gap-[1.4cqmin] border-[3px] border-ink bg-surface px-[2cqmin] py-[1.4cqmin] -mt-[3px] shadow-brutal">
+        {/* BLE */}
         <button
           type="button"
           onClick={handleBluetoothCard}
           disabled={busyScanning || busyPairing}
-          className={`nb-btn flex min-w-0 flex-col items-start justify-between gap-1.5 px-3 py-2 text-left md:px-4 md:py-2.5 disabled:cursor-default ${
-            connected
-              ? "cursor-pointer bg-accent-green text-ink"
-              : "bg-accent-yellow text-ink"
-          }`}
+          aria-busy={busyScanning || busyPairing}
           aria-label={
             connected
               ? `Disconnect Bluetooth from ${deviceName ?? "Leanbot"}`
               : "Connect to Leanbot over Bluetooth"
           }
-          aria-busy={busyScanning || busyPairing}
+          className={`nb-btn flex shrink-0 items-center gap-[1.2cqmin] px-[2.5cqmin] py-[1.4cqmin] text-ink transition-colors duration-150 disabled:cursor-default ${
+            connected ? "bg-accent-green" : "bg-accent-yellow"
+          }`}
         >
-          <span className="flex w-full items-center justify-between gap-2">
-            <span className="text-[8px] font-extrabold uppercase leading-none tracking-[0.18em] text-ink/60 md:text-[9px]">
-              Bluetooth
-            </span>
-            {connected ? (
-              <span className="flex items-center gap-1 text-[8px] font-black uppercase leading-none tracking-[0.1em] text-ink/70 md:text-[9px]">
-                <DisconnectGlyph className="h-3 w-3" />
-                Disconnect
-              </span>
-            ) : (
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 shrink-0 border border-ink ${
-                  busyScanning || busyPairing
-                    ? "animate-blink bg-surface"
-                    : "bg-ink/30"
-                }`}
-              />
-            )}
+          <BluetoothIcon className="h-[2.6cqmin] w-[2.6cqmin] shrink-0" />
+          <span className="truncate text-[2.2cqmin] font-black uppercase leading-none tracking-[-0.01em]">
+            {connectLabel}
           </span>
-          <span className="flex w-full min-w-0 items-center gap-2">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="square"
-              strokeLinejoin="miter"
-              className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4"
-            >
-              <path d="M7 7l10 10-5 4V3l5 4L7 17" />
-            </svg>
-            <span className="truncate text-[12px] font-black uppercase leading-none tracking-[-0.01em] md:text-sm">
-              {connectLabel}
-            </span>
-          </span>
+          <ChevronIcon className="h-[2cqmin] w-[2cqmin] shrink-0" />
         </button>
 
-        <section
-          className="nb-card flex min-w-0 flex-col justify-between gap-1.5 px-3 py-2 md:px-4 md:py-2.5"
-          aria-label="Robot status"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="label-xs">Robot Status</span>
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 shrink-0 border border-ink ${
-                connected ? "bg-accent-green" : "bg-ink/20"
-              }`}
-            />
-          </div>
-          <p className="truncate text-[14px] font-black uppercase leading-none tracking-[-0.015em] tabular-nums md:text-lg">
+        {/* STATUS */}
+        <div className="flex shrink-0 items-center gap-[1.2cqmin] border-[3px] border-ink bg-surface px-[2.5cqmin] text-ink">
+          <span className="shrink-0 text-[1.8cqmin] font-extrabold uppercase leading-none tracking-[0.12em] text-ink/55">
+            Status
+          </span>
+          <span className="truncate text-[2.2cqmin] font-black uppercase leading-none tracking-[-0.01em]">
             {robotStatus}
-          </p>
-        </section>
+          </span>
+        </div>
 
-        <section
-          className={`flex min-w-0 flex-col justify-between gap-1.5 border-[3px] border-ink px-3 py-2 shadow-brutal transition-colors duration-150 md:px-4 md:py-2.5 ${
-            distance.danger ? "bg-accent-red text-white" : "bg-surface text-ink"
-          }`}
+        {/* spacer */}
+        <div className="min-w-0 flex-1" />
+
+        {/* ULTRASONIC */}
+        <div
+          className="flex shrink-0 items-center gap-[1.5cqmin]"
           aria-label={`Ultrasonic distance ${distance.text}`}
           aria-live="polite"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`text-[8px] font-extrabold uppercase leading-none tracking-[0.18em] md:text-[9px] ${
-                distance.danger ? "text-white/75" : "text-ink/55"
-              }`}
-            >
-              Ultrasonic
-            </span>
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 shrink-0 border ${
-                distance.danger
-                  ? "animate-blink border-white bg-white"
-                  : "border-ink bg-accent-green"
-              }`}
-            />
-          </div>
-          <p className="truncate text-[16px] font-black uppercase leading-none tabular-nums tracking-[-0.02em] md:text-xl">
+          <span
+            className={`text-[1.8cqmin] font-extrabold uppercase leading-none tracking-[0.14em] ${
+              distance.danger ? "text-accent-red" : "text-ink/55"
+            }`}
+          >
+            Ultrasonic
+          </span>
+          <span
+            className={`flex items-center justify-center border-[3px] border-ink px-[2.5cqmin] py-[0.8cqmin] text-[3cqmin] font-black uppercase leading-none tabular-nums tracking-[-0.02em] ${
+              distance.danger
+                ? "animate-blink bg-accent-red text-white"
+                : "bg-surface text-ink"
+            }`}
+          >
             {distance.text}
-          </p>
-        </section>
+          </span>
+        </div>
 
+        {/* LOCK — bare icon, no container */}
         <button
           type="button"
           onClick={() => void (locked ? unlockLandscape() : lockLandscape())}
@@ -479,127 +498,34 @@ export function LeanbotController() {
               ? "Unlock screen and leave fullscreen"
               : "Lock to landscape fullscreen"
           }
-          className={`nb-btn flex shrink-0 flex-col items-center justify-center gap-1 px-3 py-2 text-ink md:px-4 ${
-            locked ? "bg-accent-green" : "bg-surface"
+          className={`flex shrink-0 items-center justify-center px-[1.6cqmin] transition-transform duration-75 active:translate-x-[1px] active:translate-y-[1px] ${
+            locked ? "text-accent-green" : "text-ink"
           }`}
         >
-          <LockGlyph
-            locked={locked}
-            className="h-4 w-4 md:h-[18px] md:w-[18px]"
-          />
-          <span className="text-[8px] font-black uppercase leading-none tracking-[0.12em] md:text-[9px]">
-            {locked ? "Locked" : "Lock"}
-          </span>
+          <LockGlyph locked={locked} className="h-[4.4cqmin] w-[4.4cqmin]" />
         </button>
 
+        {/* EXIT — bare icon, no container */}
         <button
           type="button"
           onClick={() => setExitOpen(true)}
           aria-label="Exit controller mode"
-          className="nb-btn flex shrink-0 flex-col items-center justify-center gap-1 bg-surface px-3 py-2 text-ink md:px-4"
+          className="flex shrink-0 items-center justify-center px-[1.6cqmin] text-ink transition-transform duration-75 active:translate-x-[1px] active:translate-y-[1px]"
         >
-          <span aria-hidden="true" className="text-sm font-black leading-none">
-            ✕
-          </span>
-          <span className="text-[8px] font-black uppercase leading-none tracking-[0.12em] md:text-[9px]">
-            Exit
-          </span>
+          <ExitGlyph className="h-[4.4cqmin] w-[4.4cqmin]" />
         </button>
       </header>
 
-      {/* ============================================================== */}
-      {/* Main: left thumb D-Pad / right thumb controls & actuators        */}
-      {/* ============================================================== */}
-      <section className="grid min-h-0 flex-1 grid-cols-[1.04fr_1fr] gap-4 md:gap-5">
-        <div className="nb-card flex min-h-0 min-w-0 p-3 md:p-4">
-          <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-3 md:gap-4">
-            {(Object.keys(DIRECTION_UI) as Direction[]).map((direction) => {
-              const ui = DIRECTION_UI[direction];
-              const active = activeDirection === direction;
-              return (
-                <button
-                  key={direction}
-                  type="button"
-                  aria-label={`${ui.label}, hold to move`}
-                  aria-pressed={active}
-                  data-command={ui.command}
-                  onPointerDown={(event) => {
-                    if (event.pointerType === "mouse" && event.button !== 0)
-                      return;
-                    event.preventDefault();
-                    handleDirectionStart(direction, event.pointerId);
-                  }}
-                  onPointerUp={(event) => {
-                    event.preventDefault();
-                    handleDirectionRelease(event.pointerId);
-                  }}
-                  onPointerLeave={(event) => {
-                    handleDirectionRelease(event.pointerId);
-                  }}
-                  onPointerCancel={(event) => {
-                    handleDirectionRelease(event.pointerId);
-                  }}
-                  onContextMenu={(event) => event.preventDefault()}
-                  className={`nb-btn flex min-h-0 min-w-0 touch-none flex-col items-center justify-center gap-1 px-1 py-1 ${
-                    active
-                      ? "is-active bg-accent-green text-ink"
-                      : "bg-surface text-ink active:bg-accent-green"
-                  } ${ui.grid}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="text-3xl leading-none md:text-4xl"
-                  >
-                    {ui.glyph}
-                  </span>
-                  <span className="text-[11px] font-black uppercase leading-none tracking-[0.04em] md:text-sm">
-                    {ui.label}
-                  </span>
-                </button>
-              );
-            })}
-
-            <button
-              type="button"
-              onClick={handleTurn}
-              aria-label="Spin 360 degrees"
-              className={`nb-btn col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 bg-accent-yellow px-1 py-1 text-ink ${
-                turnActive
-                  ? "is-active bg-accent-blue text-white"
-                  : "active:bg-accent-blue active:text-white"
-              }`}
-            >
-              <span className="text-xl font-black leading-none tabular-nums md:text-2xl">
-                360°
-              </span>
-              <span className="text-[9px] font-extrabold uppercase leading-none tracking-[0.08em] md:text-[10px]">
-                Spin
-              </span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex min-h-0 min-w-0 flex-col gap-4 md:gap-5">
-          {/* Speed ------------------------------------------------------ */}
-          <section className="nb-card flex shrink-0 flex-col justify-center gap-1.5 px-3 py-2.5 md:px-4 md:py-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 border border-ink bg-accent-yellow"
-                />
-                <h2 className="text-[10px] font-extrabold uppercase leading-none tracking-[0.16em] md:text-xs">
-                  Speed
-                </h2>
-              </div>
-              <span
-                className="border-[3px] border-ink bg-ink px-2 py-0.5 text-[15px] font-black leading-none tabular-nums text-accent-yellow md:px-2.5 md:py-1 md:text-xl"
-                aria-live="polite"
-              >
-                {speed}
-              </span>
-            </div>
-
+      {/* ================================================================ */}
+      {/* Middle — left: speed + movement cross; right: the two grippers     */}
+      {/* ================================================================ */}
+      <section className="grid min-h-0 flex-1 grid-cols-[1.3fr_1fr] gap-[1.6cqmin] p-[1.6cqmin]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-[1.6cqmin]">
+          {/* Speed */}
+          <div className="flex shrink-0 items-center gap-[1.6cqmin] border-[3px] border-ink bg-surface px-[3cqmin] py-[1.2cqmin] shadow-brutal">
+            <span className="shrink-0 text-[1.9cqmin] font-extrabold uppercase leading-none tracking-[0.14em] text-ink/55">
+              Speed
+            </span>
             <input
               type="range"
               min={SPEED_MIN}
@@ -607,112 +533,138 @@ export function LeanbotController() {
               step={SPEED_STEP}
               value={speed}
               onChange={(event) => setSpeed(Number(event.target.value))}
-              className="speed-slider"
+              className="speed-slider min-w-0 flex-1"
               aria-label={`Motor speed: ${speed}`}
               aria-valuetext={`${speed}`}
             />
-          </section>
-
-          {/* Toggles ---------------------------------------------------- */}
-          <div className="grid h-14 shrink-0 grid-cols-2 gap-4 md:h-16 md:gap-5">
-            <button
-              type="button"
-              onClick={toggleAntiCollision}
-              aria-pressed={antiCollision}
-              className={`nb-btn flex min-h-0 min-w-0 items-center justify-between gap-2 px-3 py-2 text-left md:px-4 ${
-                antiCollision
-                  ? "bg-accent-blue text-white"
-                  : "bg-surface text-ink"
-              }`}
+            <span
+              className="shrink-0 border-[3px] border-ink bg-ink px-[1.4cqmin] py-[0.6cqmin] text-[2.4cqmin] font-black leading-none tabular-nums text-accent-yellow"
+              aria-live="polite"
             >
-              <span className="text-xs font-black uppercase leading-none tracking-[0.02em] md:text-sm">
-                Anti-Collision
-              </span>
-              <span
-                aria-hidden="true"
-                className={`grid h-5 w-5 shrink-0 place-items-center border-[3px] text-[10px] font-black leading-none ${
-                  antiCollision
-                    ? "border-white bg-white text-accent-blue"
-                    : "border-ink bg-paper text-transparent"
-                }`}
-              >
-                ✓
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleLineFollow}
-              aria-pressed={lineFollow}
-              className={`nb-btn flex min-h-0 min-w-0 items-center justify-between gap-2 px-3 py-2 text-left md:px-4 ${
-                lineFollow
-                  ? "bg-accent-purple text-white"
-                  : "bg-surface text-ink"
-              }`}
-            >
-              <span className="text-xs font-black uppercase leading-none tracking-[0.02em] md:text-sm">
-                Line Follow
-              </span>
-              <span
-                aria-hidden="true"
-                className={`grid h-5 w-5 shrink-0 place-items-center border-[3px] text-[10px] font-black leading-none ${
-                  lineFollow
-                    ? "border-white bg-white text-accent-purple"
-                    : "border-ink bg-paper text-transparent"
-                }`}
-              >
-                ✓
-              </span>
-            </button>
+              {speed}
+            </span>
           </div>
 
-          {/* Actuators -------------------------------------------------- */}
-          <div className="grid min-h-0 flex-1 grid-cols-[1fr_1fr_0.8fr] gap-4 md:gap-5">
+          {/* Movement cross */}
+          <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-[1.6cqmin]">
+            {movePad("forward")}
+            {movePad("left")}
             <button
               type="button"
-              onClick={openGripper}
-              aria-pressed={gripperState === "open"}
-              aria-label="Open gripper (O)"
-              className={`nb-btn flex min-h-0 min-w-0 items-center justify-center px-1 py-1 ${
-                gripperState === "open"
-                  ? "bg-accent-purple text-white"
-                  : "bg-surface text-ink active:bg-accent-purple active:text-white"
+              onClick={handleTurn}
+              aria-label="Turn around 180 degrees"
+              className={`nb-btn col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col items-center justify-center gap-[0.6cqmin] text-ink ${
+                turnActive ? "bg-accent-blue text-white" : "bg-accent-yellow"
               }`}
             >
-              <span className="text-[13px] font-black uppercase leading-none md:text-base">
-                Open Gripper
+              <span className="text-[4.6cqmin] font-black leading-none tabular-nums">
+                180°
+              </span>
+              <span className="text-[1.7cqmin] font-extrabold uppercase leading-none tracking-[0.16em]">
+                U-Turn
               </span>
             </button>
-
-            <button
-              type="button"
-              onClick={closeGripper}
-              aria-pressed={gripperState === "closed"}
-              aria-label="Close gripper (C)"
-              className={`nb-btn flex min-h-0 min-w-0 items-center justify-center px-1 py-1 ${
-                gripperState === "closed"
-                  ? "bg-accent-purple text-white"
-                  : "bg-surface text-ink active:bg-accent-purple active:text-white"
-              }`}
-            >
-              <span className="text-[13px] font-black uppercase leading-none md:text-base">
-                Close Gripper
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={stopMotion}
-              aria-label="Emergency stop (S)"
-              className="nb-btn flex min-h-0 min-w-0 items-center justify-center bg-accent-red px-1 py-1 text-white active:bg-accent-red"
-            >
-              <span className="text-[15px] font-black uppercase leading-none md:text-lg">
-                Stop
-              </span>
-            </button>
+            {movePad("right")}
+            {movePad("backward")}
           </div>
         </div>
+
+        {/* Grippers — two tall buttons */}
+        <div className="grid min-h-0 min-w-0 grid-cols-2 gap-[1.6cqmin]">
+          <button
+            type="button"
+            onClick={openGripper}
+            aria-pressed={gripperState === "open"}
+            aria-label="Open gripper (O)"
+            className={`nb-btn flex min-h-0 min-w-0 items-center justify-center px-[1.5cqmin] ${
+              gripperState === "open"
+                ? "bg-accent-green text-ink"
+                : "bg-surface text-ink active:bg-accent-green"
+            }`}
+          >
+            <span className="text-[2.6cqmin] font-black uppercase leading-none tracking-[0.02em]">
+              Open Gripper
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={closeGripper}
+            aria-pressed={gripperState === "closed"}
+            aria-label="Close gripper (C)"
+            className={`nb-btn flex min-h-0 min-w-0 items-center justify-center px-[1.5cqmin] ${
+              gripperState === "closed"
+                ? "bg-accent-purple text-white"
+                : "bg-surface text-ink active:bg-accent-purple active:text-white"
+            }`}
+          >
+            <span className="text-[2.6cqmin] font-black uppercase leading-none tracking-[0.02em]">
+              Close Gripper
+            </span>
+          </button>
+        </div>
       </section>
+
+      {/* ================================================================ */}
+      {/* Bottom panel — flush to the bottom edge, bottom border cut off     */}
+      {/* ================================================================ */}
+      <footer className="relative z-10 flex shrink-0 items-center justify-center gap-[1.6cqmin] border-[3px] border-ink bg-surface px-[2cqmin] py-[1.4cqmin] -mb-[3px] shadow-brutal">
+        <button
+          type="button"
+          onClick={toggleLineFollow}
+          aria-pressed={lineFollow}
+          className={`nb-btn flex shrink-0 items-center gap-[1.6cqmin] px-[3cqmin] py-[1.6cqmin] ${
+            lineFollow ? "bg-accent-purple text-white" : "bg-surface text-ink"
+          }`}
+        >
+          <span className="text-[2.2cqmin] font-black uppercase leading-none tracking-[0.02em]">
+            Line Follow
+          </span>
+          <span
+            aria-hidden="true"
+            className={`grid h-[2.8cqmin] w-[2.8cqmin] shrink-0 place-items-center border-[3px] text-[1.6cqmin] font-black leading-none ${
+              lineFollow
+                ? "border-white bg-white text-accent-purple"
+                : "border-ink bg-paper text-transparent"
+            }`}
+          >
+            ✓
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleAntiCollision}
+          aria-pressed={antiCollision}
+          className={`nb-btn flex shrink-0 items-center gap-[1.6cqmin] px-[3cqmin] py-[1.6cqmin] ${
+            antiCollision ? "bg-accent-blue text-white" : "bg-surface text-ink"
+          }`}
+        >
+          <span className="text-[2.2cqmin] font-black uppercase leading-none tracking-[0.02em]">
+            Anti-Collision
+          </span>
+          <span
+            aria-hidden="true"
+            className={`grid h-[2.8cqmin] w-[2.8cqmin] shrink-0 place-items-center border-[3px] text-[1.6cqmin] font-black leading-none ${
+              antiCollision
+                ? "border-white bg-white text-accent-blue"
+                : "border-ink bg-paper text-transparent"
+            }`}
+          >
+            ✓
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={stopMotion}
+          aria-label="Emergency stop (S)"
+          className="nb-btn flex shrink-0 items-center justify-center bg-accent-red px-[4cqmin] py-[1.6cqmin] text-white"
+        >
+          <span className="text-[2.6cqmin] font-black uppercase leading-none tracking-[0.02em]">
+            Stop
+          </span>
+        </button>
+      </footer>
 
       {/* Error toast -------------------------------------------------- */}
       {error ? (

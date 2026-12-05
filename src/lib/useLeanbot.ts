@@ -232,10 +232,10 @@ export function useLeanbot() {
     [sendRaw, showStatus],
   );
 
-  const turn360 = useCallback(() => {
+  const turn180 = useCallback(() => {
     void sendRaw("T");
     setGripperState(null);
-    showStatus("Spin 360°", 1400);
+    showStatus("U-Turn 180°", 1400);
   }, [sendRaw, showStatus]);
 
   const openGripper = useCallback(() => {
@@ -547,7 +547,7 @@ export function useLeanbot() {
     startMotion,
     releaseMotion,
     stopMotion: emergencyStop,
-    turn360,
+    turn180,
     openGripper,
     closeGripper,
   };

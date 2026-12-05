@@ -15,7 +15,7 @@ const TX_COMMANDS = [
   { key: "L", label: "Rotate left", detail: "Hold" },
   { key: "R", label: "Rotate right", detail: "Hold" },
   { key: "S", label: "Stop", detail: "Release" },
-  { key: "T", label: "Spin 360°", detail: "Once" },
+  { key: "T", label: "U-Turn 180°", detail: "Once" },
   { key: "O", label: "Open gripper", detail: "Actuator" },
   { key: "C", label: "Close gripper", detail: "Actuator" },
   { key: "V", label: "Speed", detail: "300–2000" },
