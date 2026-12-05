@@ -8,17 +8,17 @@ import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
   title: {
-    default: "Leanbot BLE Controller",
-    template: "%s — Leanbot BLE",
+    default: "Pyshis",
+    template: "%s — Pyshis",
   },
   description:
-    "Control Leanbot directly over Web Bluetooth. D-Pad, motor speed, ultrasonic anti-collision, line follower, and gripper — ready offline as a PWA.",
-  applicationName: "Leanbot BLE Controller",
+    "Control the Leanbot robot directly over Web Bluetooth. D-Pad, motor speed, ultrasonic anti-collision, line follower, and gripper — ready offline as a PWA.",
+  applicationName: "Pyshis",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Leanbot",
+    title: "Pyshis",
   },
   formatDetection: {
     telephone: false,

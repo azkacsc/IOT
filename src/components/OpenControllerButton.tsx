@@ -61,7 +61,7 @@ export function OpenControllerButton({
     <a
       href="/controller"
       onClick={(event) => void open(event)}
-      aria-label="Open the Leanbot controller in landscape mode"
+      aria-label="Open the Pyshis controller in landscape mode"
       aria-busy={launching}
       className={`${base} ${styles} ${className}`}
     >

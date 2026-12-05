@@ -1,5 +1,5 @@
 /*
- * Leanbot BLE Controller — controller-only offline service worker
+ * Pyshis — controller-only offline service worker
  * ---------------------------------------------------------------
  * The landing page (/) is intentionally online-only: it is never cached and
  * every request for it goes straight to the network.
@@ -26,7 +26,7 @@ const OFFLINE_FALLBACK = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Leanbot — Offline</title>
+<title>Pyshis — Offline</title>
 <style>
   *{box-sizing:border-box}
   :root{--paper:#f4f3ee;--surface:#fff;--ink:#111}
@@ -42,7 +42,7 @@ const OFFLINE_FALLBACK = `<!doctype html>
 </head>
 <body>
   <div class="card">
-    <div class="tag">Leanbot / Offline</div>
+    <div class="tag">Pyshis / Offline</div>
     <h1>Controller isn't cached yet.</h1>
     <p>Open the controller page once while online so the service worker can store all of its assets. After that, this page works fully without a server.</p>
     <a href="/controller">Try opening /controller</a>

@@ -4,7 +4,7 @@ import { LeanbotController } from "@/components/LeanbotController";
 export const metadata: Metadata = {
   title: "Controller",
   description:
-    "Leanbot landscape control deck: Web Bluetooth BLE, D-Pad, motor speed, ultrasonic anti-collision, line follower, and gripper.",
+    "Pyshis landscape control deck for the Leanbot robot: Web Bluetooth BLE, D-Pad, motor speed, ultrasonic anti-collision, line follower, and gripper.",
 };
 
 export default function ControllerPage() {

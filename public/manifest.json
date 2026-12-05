@@ -1,7 +1,7 @@
 {
-  "name": "Leanbot BLE Controller",
-  "short_name": "Leanbot",
-  "description": "Control Leanbot directly over Web Bluetooth: D-Pad, motor speed, ultrasonic anti-collision, line follower, and gripper. Works offline.",
+  "name": "Pyshis",
+  "short_name": "Pyshis",
+  "description": "Control the Leanbot robot directly over Web Bluetooth: D-Pad, motor speed, ultrasonic anti-collision, line follower, and gripper. Works offline.",
   "id": "/",
   "start_url": "/controller",
   "scope": "/",
@@ -43,7 +43,7 @@
     {
       "name": "Controller",
       "short_name": "Controller",
-      "description": "Open the Leanbot control deck in landscape mode.",
+      "description": "Open the Pyshis control deck in landscape mode.",
       "url": "/controller",
       "icons": [
         {

@@ -4,9 +4,9 @@ import { OpenControllerButton } from "@/components/OpenControllerButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
-  title: "Leanbot BLE Controller",
+  title: "Pyshis",
   description:
-    "Serverless web controller for Leanbot: Web Bluetooth, ultrasonic protection, motor & gripper control, and PWA offline cache.",
+    "Serverless web controller for the Leanbot robot: Web Bluetooth, ultrasonic protection, motor & gripper control, and PWA offline cache.",
 };
 
 const TX_COMMANDS = [
@@ -96,14 +96,14 @@ export default function HomePage() {
           <a
             href="/"
             className="group flex min-w-0 items-center gap-3"
-            aria-label="Leanbot BLE Controller — home"
+            aria-label="Pyshis — home"
           >
             <span className="grid h-11 w-11 shrink-0 place-items-center border-[3px] border-ink bg-accent-yellow text-xl font-black shadow-brutal-sm transition-transform group-hover:-translate-y-0.5">
-              LB
+              PY
             </span>
             <span className="min-w-0 leading-none">
               <span className="block text-sm font-black uppercase tracking-[0.14em]">
-                Leanbot
+                Pyshis
               </span>
               <span className="mt-1 block truncate text-[9px] font-bold uppercase tracking-[0.22em] text-ink/50">
                 BLE Control Deck / 01
@@ -145,14 +145,14 @@ export default function HomePage() {
             aria-hidden="true"
             className="leanbot-fog pointer-events-none absolute inset-0"
           />
-          <div className="relative grid w-full flex-1 items-center gap-9 px-4 py-9 sm:gap-10 sm:px-6 sm:py-12 md:px-10 md:py-16 lg:grid-cols-[0.92fr_1.08fr] lg:gap-16 lg:px-16">
+          <div className="relative grid w-full flex-1 items-center gap-9 px-4 py-9 sm:gap-10 sm:px-6 sm:py-12 md:px-10 md:py-16 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16 lg:px-16">
           <div>
             <div className="landing-hero-eyebrow inline-flex items-center gap-2 border-[3px] border-ink bg-surface px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.18em] shadow-brutal-sm sm:text-[10px]">
               <span className="h-2 w-2 bg-accent-blue" />
               Web Bluetooth · No server
             </div>
 
-            <h1 className="landing-hero-title mt-5 text-[clamp(2.7rem,7vw,5.6rem)] font-black uppercase leading-[0.88] tracking-[-0.055em]">
+            <h1 className="landing-hero-title mt-5 text-[clamp(2.6rem,6.5vw,4.8rem)] font-black uppercase leading-[0.88] tracking-[-0.055em]">
               Control
               <br />
               Leanbot,
@@ -189,7 +189,7 @@ export default function HomePage() {
             <div
               role="img"
               aria-label="Interactive 3D model of the Leanbot robot"
-              className="relative aspect-[4/3] w-full max-w-[820px]"
+              className="relative aspect-[4/3] w-full max-w-[1100px] lg:max-h-[calc(100svh-19rem)]"
             >
               <LeanbotModel />
             </div>
@@ -437,10 +437,10 @@ export default function HomePage() {
             <div className="sm:col-span-2 md:col-span-1">
               <div className="flex items-center gap-3">
                 <span className="grid h-12 w-12 place-items-center border-[3px] border-paper bg-accent-yellow text-base font-black text-ink shadow-brutal-sm">
-                  LB
+                  PY
                 </span>
                 <span className="text-xl font-black uppercase tracking-[0.1em]">
-                  Leanbot
+                  Pyshis
                 </span>
               </div>
               <p className="mt-4 max-w-sm text-[13px] font-medium normal-case leading-relaxed tracking-normal text-paper/70">
@@ -511,7 +511,7 @@ export default function HomePage() {
               </span>
             </p>
             <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-paper/45">
-              Leanbot BLE Controller / V1.0 · All rights reserved
+              Pyshis / V1.0 · All rights reserved
             </p>
           </div>
         </div>
