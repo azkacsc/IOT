@@ -1,7 +1,7 @@
 {
   "name": "Leanbot BLE Controller",
   "short_name": "Leanbot",
-  "description": "Kendali Leanbot langsung lewat Web Bluetooth: D-Pad, kecepatan motor, proteksi ultrasonik anti-tabrak, line follower, dan capit. Bekerja offline.",
+  "description": "Control Leanbot directly over Web Bluetooth: D-Pad, motor speed, ultrasonic anti-collision, line follower, and gripper. Works offline.",
   "id": "/",
   "start_url": "/controller",
   "scope": "/",
@@ -10,7 +10,7 @@
   "orientation": "landscape",
   "background_color": "#f4f3ee",
   "theme_color": "#f4f3ee",
-  "lang": "id",
+  "lang": "en",
   "dir": "ltr",
   "categories": ["education", "utilities", "productivity"],
   "icons": [
@@ -42,8 +42,8 @@
   "shortcuts": [
     {
       "name": "Controller",
-      "short_name": "Kendali",
-      "description": "Buka control deck Leanbot mode landscape.",
+      "short_name": "Controller",
+      "description": "Open the Leanbot control deck in landscape mode.",
       "url": "/controller",
       "icons": [
         {

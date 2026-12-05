@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,9 +10,10 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        paper: "#f4f3ee",
-        surface: "#ffffff",
-        ink: "#111111",
+        // These three flip with the theme; accents stay fixed.
+        paper: "rgb(var(--paper) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
         accent: {
           yellow: "#ffdf00",
           blue: "#3b82f6",
@@ -32,11 +34,11 @@ const config: Config = {
         85: "0.85",
       },
       boxShadow: {
-        brutal: "4px 4px 0px #111111",
-        "brutal-sm": "2px 2px 0px #111111",
-        "brutal-lg": "8px 8px 0px #111111",
-        "brutal-pressed": "1px 1px 0px #111111",
-        "brutal-hover": "6px 6px 0px #111111",
+        brutal: "4px 4px 0px rgb(var(--ink))",
+        "brutal-sm": "2px 2px 0px rgb(var(--ink))",
+        "brutal-lg": "8px 8px 0px rgb(var(--ink))",
+        "brutal-pressed": "1px 1px 0px rgb(var(--ink))",
+        "brutal-hover": "6px 6px 0px rgb(var(--ink))",
       },
       fontFamily: {
         sans: [
@@ -59,8 +61,11 @@ const config: Config = {
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
         "pulse-danger": {
-          "0%, 100%": { boxShadow: "4px 4px 0px #111111" },
-          "50%": { boxShadow: "4px 4px 0px #111111, 0 0 0 5px rgba(239,68,68,0.25)" },
+          "0%, 100%": { boxShadow: "4px 4px 0px rgb(var(--ink))" },
+          "50%": {
+            boxShadow:
+              "4px 4px 0px rgb(var(--ink)), 0 0 0 5px rgba(239,68,68,0.25)",
+          },
         },
       },
       animation: {

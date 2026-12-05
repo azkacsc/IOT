@@ -39,7 +39,7 @@ function getBluetooth(): Bluetooth | undefined {
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
-  return "Terjadi kesalahan Bluetooth yang tidak dikenal.";
+  return "An unknown Bluetooth error occurred.";
 }
 
 export function useLeanbot() {
@@ -80,7 +80,7 @@ export function useLeanbot() {
   const baseStatus = useCallback(() => {
     if (!connectedRef.current) return "Standby";
     if (lineFollowRef.current) return "Auto Line";
-    return "Siap";
+    return "Ready";
   }, []);
 
   const showStatus = useCallback(
@@ -126,7 +126,7 @@ export function useLeanbot() {
           await characteristic.writeValue(data);
         } catch (writeError) {
           // A dropped write should never break the heartbeat loop or the queue.
-          console.warn("[Leanbot] Gagal menulis karakteristik:", writeError);
+          console.warn("[Leanbot] Failed to write characteristic:", writeError);
         }
       });
 
@@ -158,7 +158,7 @@ export function useLeanbot() {
       stopHeartbeat();
       setActiveDirection(null);
       void sendRaw("S");
-      showStatus("Berhenti", 700);
+      showStatus("Stopped", 700);
     },
     [sendRaw, showStatus, stopHeartbeat],
   );
@@ -193,7 +193,7 @@ export function useLeanbot() {
       setActiveDirection(null);
     }
     void sendRaw("S");
-    showStatus("Berhenti", 900);
+    showStatus("Stopped", 900);
   }, [sendRaw, showStatus, stopHeartbeat]);
 
   const toggleAntiCollision = useCallback(() => {
@@ -235,19 +235,19 @@ export function useLeanbot() {
   const turn360 = useCallback(() => {
     void sendRaw("T");
     setGripperState(null);
-    showStatus("Putar 360°", 1400);
+    showStatus("Spin 360°", 1400);
   }, [sendRaw, showStatus]);
 
   const openGripper = useCallback(() => {
     void sendRaw("O");
     setGripperState("open");
-    showStatus("Capit Buka", 1100);
+    showStatus("Gripper Open", 1100);
   }, [sendRaw, showStatus]);
 
   const closeGripper = useCallback(() => {
     void sendRaw("C");
     setGripperState("closed");
-    showStatus("Capit Tutup", 1100);
+    showStatus("Gripper Closed", 1100);
   }, [sendRaw, showStatus]);
 
   const clearError = useCallback(() => setError(null), []);
@@ -321,7 +321,7 @@ export function useLeanbot() {
     if (!bluetooth) {
       setPhase("error");
       setError(
-        "Web Bluetooth tidak tersedia. Gunakan Chrome/Edge terbaru di Android, desktop, atau halaman HTTPS/localhost.",
+        "Web Bluetooth is unavailable. Use a recent Chrome/Edge on Android or desktop, or an HTTPS/localhost page.",
       );
       return;
     }
@@ -366,14 +366,14 @@ export function useLeanbot() {
       teardown();
       setPhase("idle");
       setRobotStatus("Standby");
-      setError("Koneksi Bluetooth terputus. Tekan Connect untuk menyambung ulang.");
+      setError("Bluetooth connection lost. Tap Connect to reconnect.");
     };
     device.addEventListener("gattserverdisconnected", onDisconnected);
     reconnectHandlerRef.current = { device, handler: onDisconnected };
 
     try {
       if (!device.gatt) {
-        throw new Error("Perangkat tidak menyediakan GATT server.");
+        throw new Error("The device does not expose a GATT server.");
       }
       const server = await device.gatt.connect();
       const services = await server.getPrimaryServices();
@@ -408,7 +408,7 @@ export function useLeanbot() {
 
       if (!writeChar) {
         throw new Error(
-          "Karakteristik write/writeWithoutResponse tidak ditemukan pada layanan BLE Leanbot.",
+          "No write/writeWithoutResponse characteristic found on the Leanbot BLE service.",
         );
       }
 
@@ -447,7 +447,7 @@ export function useLeanbot() {
       connectedRef.current = true;
       setConnected(true);
       setPhase("connected");
-      setRobotStatus("Siap");
+      setRobotStatus("Ready");
 
       // Push the UI state into the firmware so defaults and sliders agree.
       void sendRaw(`V${speedRef.current}\n`);

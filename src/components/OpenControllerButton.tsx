@@ -2,16 +2,7 @@
 
 import { useCallback, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-
-type FullscreenCapableElement = HTMLElement & {
-  webkitRequestFullscreen?: () => Promise<void> | void;
-  webkitEnterFullscreen?: () => Promise<void> | void;
-};
-
-type LockableOrientation = ScreenOrientation & {
-  lock?: (orientation: "landscape" | "portrait" | "any" | "natural") => Promise<void>;
-  unlock?: () => void;
-};
+import { enterLandscapeLock } from "@/lib/fullscreen";
 
 type OpenControllerButtonProps = {
   variant?: "primary" | "nav" | "footer";
@@ -34,7 +25,7 @@ type OpenControllerButtonProps = {
 export function OpenControllerButton({
   variant = "primary",
   className = "",
-  label = "Buka Controller (Landscape) →",
+  label = "Open Controller (Landscape) →",
 }: OpenControllerButtonProps) {
   const router = useRouter();
   const [launching, setLaunching] = useState(false);
@@ -47,28 +38,10 @@ export function OpenControllerButton({
       if (launching) return;
       setLaunching(true);
 
-      try {
-        const root = document.documentElement as FullscreenCapableElement;
-        if (!document.fullscreenElement) {
-          if (typeof root.requestFullscreen === "function") {
-            await root.requestFullscreen({ navigationUI: "hide" });
-          } else if (typeof root.webkitRequestFullscreen === "function") {
-            await root.webkitRequestFullscreen();
-          }
-        }
-      } catch {
-        // Fullscreen is a progressive enhancement; navigation still happens.
-      }
-
-      try {
-        const orientation = window.screen?.orientation as LockableOrientation | undefined;
-        if (orientation?.lock) {
-          await orientation.lock("landscape");
-        }
-      } catch {
-        // Orientation lock requires fullscreen and is often blocked on iOS.
-      }
-
+      // Start fullscreen + landscape lock while the click is still a user
+      // gesture; the client-side navigation keeps this document alive, so the
+      // session survives into /controller instead of being dropped by a reload.
+      await enterLandscapeLock();
       router.push("/controller");
     },
     [launching, router],
@@ -88,14 +61,14 @@ export function OpenControllerButton({
     <a
       href="/controller"
       onClick={(event) => void open(event)}
-      aria-label="Buka controller Leanbot dalam mode landscape"
+      aria-label="Open the Leanbot controller in landscape mode"
       aria-busy={launching}
       className={`${base} ${styles} ${className}`}
     >
       <span className="grid h-5 w-5 place-items-center border-2 border-ink bg-surface text-[10px] text-ink">
         <span className="translate-x-[1px]">↗</span>
       </span>
-      <span>{launching ? "Menyiapkan layar…" : label}</span>
+      <span>{launching ? "Preparing screen…" : label}</span>
     </a>
   );
 }

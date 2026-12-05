@@ -47,7 +47,7 @@ async function main() {
   try {
     await fs.access(OUT_DIR);
   } catch {
-    console.error("[sw-manifest] Folder out/ tidak ditemukan. Jalankan `next build` dahulu.");
+    console.error("[sw-manifest] out/ folder not found. Run `next build` first.");
     process.exitCode = 1;
     return;
   }
@@ -101,7 +101,7 @@ async function main() {
   }
 
   console.log(
-    `[sw-manifest] v${version} — ${files.length} URL / ${entries.length} file terdaftar.`,
+    `[sw-manifest] v${version} — ${files.length} URLs / ${entries.length} files registered.`,
   );
 }
 

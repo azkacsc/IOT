@@ -26,10 +26,10 @@ export const DIRECTION_COMMAND: Record<Direction, "F" | "B" | "L" | "R"> = {
 };
 
 export const DIRECTION_LABEL: Record<Direction, string> = {
-  forward: "Maju",
-  backward: "Mundur",
-  left: "Kiri",
-  right: "Kanan",
+  forward: "Forward",
+  backward: "Backward",
+  left: "Left",
+  right: "Right",
 };
 
 export function clampSpeed(value: number): number {

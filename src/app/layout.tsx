@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     template: "%s — Leanbot BLE",
   },
   description:
-    "Kendali Leanbot langsung lewat Web Bluetooth. D-Pad, kecepatan motor, anti-tabrak ultrasonik, line follower, dan capit — siap offline sebagai PWA.",
+    "Control Leanbot directly over Web Bluetooth. D-Pad, motor speed, ultrasonic anti-collision, line follower, and gripper — ready offline as a PWA.",
   applicationName: "Leanbot BLE Controller",
   manifest: "/manifest.json",
   appleWebApp: {
@@ -45,14 +45,21 @@ export const viewport: Viewport = {
   themeColor: "#f4f3ee",
 };
 
+/**
+ * Applies the saved theme before the first paint so there is no light flash.
+ * Light is the default: the `dark` class is only added when the user opted in.
+ */
+const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem('leanbot-theme');if(t==='dark'){var r=document.documentElement;r.classList.add('dark');r.style.colorScheme='dark';r.dataset.theme='dark';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#0f0f0f');}else{document.documentElement.dataset.theme='light';}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         {children}
         <ServiceWorkerRegister />
       </body>

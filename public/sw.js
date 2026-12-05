@@ -10,7 +10,7 @@
  * network revalidation, so Back / Forward keep working when the signal drops.
  */
 
-const CACHE_NAME = "leanbot-controller-v4";
+const CACHE_NAME = "leanbot-controller-v5";
 const CACHE_PREFIX = "leanbot-";
 const MANIFEST_URL = "/manifest.json";
 const CONTROLLER_PATH = "/controller";
@@ -22,17 +22,19 @@ const CONTROLLER_ALIASES = [
 ];
 
 const OFFLINE_FALLBACK = `<!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Leanbot — Offline</title>
 <style>
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#f4f3ee;color:#111;font-family:"Space Grotesk",system-ui,-apple-system,monospace}
+  :root{--paper:#f4f3ee;--surface:#fff;--ink:#111}
+  @media (prefers-color-scheme: dark){:root{--paper:#0f0f0f;--surface:#1a1a1a;--ink:#f5f5f5}}
+  html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:"Space Grotesk",system-ui,-apple-system,monospace}
   body{display:grid;place-items:center;padding:24px;text-align:center}
-  .card{max-width:520px;background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:28px}
-  .tag{display:inline-block;border:3px solid #111;background:#ffdf00;padding:6px 10px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.16em;margin-bottom:18px}
+  .card{max-width:520px;background:var(--surface);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:28px}
+  .tag{display:inline-block;border:3px solid var(--ink);background:#ffdf00;color:#111;padding:6px 10px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.16em;margin-bottom:18px}
   h1{font-size:26px;line-height:1;text-transform:uppercase;margin:0 0 12px;letter-spacing:-.03em}
   p{font-size:13px;line-height:1.6;margin:0 0 20px;opacity:.65}
   a{display:inline-block;background:#ffdf00;color:#111;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:14px 20px;font-weight:800;text-transform:uppercase;font-size:12px;text-decoration:none}
@@ -41,9 +43,9 @@ const OFFLINE_FALLBACK = `<!doctype html>
 <body>
   <div class="card">
     <div class="tag">Leanbot / Offline</div>
-    <h1>Controller belum tersimpan.</h1>
-    <p>Buka halaman controller satu kali saat online agar service worker dapat menyimpan seluruh asetnya. Setelah itu, halaman ini bekerja penuh tanpa server.</p>
-    <a href="/controller">Coba buka /controller</a>
+    <h1>Controller isn't cached yet.</h1>
+    <p>Open the controller page once while online so the service worker can store all of its assets. After that, this page works fully without a server.</p>
+    <a href="/controller">Try opening /controller</a>
   </div>
 </body>
 </html>`;

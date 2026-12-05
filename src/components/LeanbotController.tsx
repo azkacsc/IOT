@@ -9,6 +9,11 @@ import {
   type Direction,
 } from "@/lib/leanbot";
 import { useLeanbot } from "@/lib/useLeanbot";
+import {
+  enterLandscapeLock,
+  isFullscreen,
+  releaseLandscapeLock,
+} from "@/lib/fullscreen";
 
 const DIRECTION_UI: Record<
   Direction,
@@ -16,70 +21,72 @@ const DIRECTION_UI: Record<
 > = {
   forward: {
     glyph: "▲",
-    label: "Maju",
+    label: "Forward",
     command: "F",
     grid: "col-start-2 row-start-1",
   },
   left: {
     glyph: "↺",
-    label: "Kiri",
+    label: "Left",
     command: "L",
     grid: "col-start-1 row-start-2",
   },
   right: {
     glyph: "↻",
-    label: "Kanan",
+    label: "Right",
     command: "R",
     grid: "col-start-3 row-start-2",
   },
   backward: {
     glyph: "▼",
-    label: "Mundur",
+    label: "Backward",
     command: "B",
     grid: "col-start-2 row-start-3",
   },
 };
 
-type LockableOrientation = ScreenOrientation & {
-  lock?: (
-    orientation: "landscape" | "portrait" | "any" | "natural",
-  ) => Promise<void>;
-  unlock?: () => void;
-};
-
-function useFullscreenLandscape() {
+/**
+ * Screen lock state for the controller: fullscreen + landscape. `locked` tracks
+ * the live fullscreen element (via fullscreenchange) so the toggle and the
+ * portrait gate stay truthful even when the browser exits fullscreen on its own.
+ */
+function useScreenLock() {
+  const [locked, setLockedState] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const request = useCallback(async () => {
-    setMessage(null);
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen({
-          navigationUI: "hide",
-        });
-      }
-    } catch {
-      setMessage("Browser menolak fullscreen otomatis. Coba menu → Fullscreen.");
-      return;
-    }
+  useEffect(() => {
+    const sync = () => setLockedState(isFullscreen());
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    sync();
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
+  }, []);
 
-    try {
-      const orientation = window.screen?.orientation as
-        | LockableOrientation
-        | undefined;
-      await orientation?.lock?.("landscape");
-      setMessage(null);
-    } catch {
-      setMessage("Fullscreen aktif. Putar perangkat secara manual ke landscape.");
+  const lock = useCallback(async () => {
+    setMessage(null);
+    const entered = await enterLandscapeLock();
+    if (!entered) {
+      setMessage("Browser blocked fullscreen. Try menu → Fullscreen.");
     }
+    setLockedState(entered);
+    return entered;
+  }, []);
+
+  const unlock = useCallback(async () => {
+    await releaseLandscapeLock();
+    setLockedState(false);
   }, []);
 
   useEffect(() => {
+    if (!message) return;
     const timer = setTimeout(() => setMessage(null), 6000);
     return () => clearTimeout(timer);
   }, [message]);
 
-  return { request, message };
+  return { locked, lock, unlock, message };
 }
 
 function DisconnectGlyph({ className = "" }: { className?: string }) {
@@ -96,6 +103,34 @@ function DisconnectGlyph({ className = "" }: { className?: string }) {
     >
       <path d="M12 3v9" />
       <path d="M6.2 6.8a8 8 0 1 0 11.6 0" />
+    </svg>
+  );
+}
+
+function LockGlyph({
+  locked,
+  className = "",
+}: {
+  locked: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      className={className}
+    >
+      <rect x="5" y="10.5" width="14" height="9.5" />
+      {locked ? (
+        <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+      ) : (
+        <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0" />
+      )}
     </svg>
   );
 }
@@ -117,7 +152,7 @@ function ConfirmModal({
   title,
   body,
   confirmLabel,
-  cancelLabel = "Batal",
+  cancelLabel = "Cancel",
   danger = false,
   busy = false,
   onConfirm,
@@ -183,7 +218,7 @@ function ConfirmModal({
               danger ? "bg-accent-red text-white" : "bg-accent-yellow text-ink"
             }`}
           >
-            {busy ? "Memproses…" : confirmLabel}
+            {busy ? "Processing…" : confirmLabel}
           </button>
         </div>
       </div>
@@ -237,42 +272,24 @@ export function LeanbotController() {
   const [busy, setBusy] = useState(false);
   const turnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { request: requestLandscape, message: landscapeMessage } =
-    useFullscreenLandscape();
+  const {
+    locked,
+    lock: lockLandscape,
+    unlock: unlockLandscape,
+    message: landscapeMessage,
+  } = useScreenLock();
 
   /**
-   * Entering /controller with a full document navigation drops the fullscreen
-   * session that the landing CTA started, and an orientation lock is only
-   * honoured while fullscreen. So we try once on mount, then re-acquire on the
-   * first user gesture (which is what browsers require to enter fullscreen).
+   * Entering /controller from the landing CTA keeps the same document alive, so
+   * fullscreen survives the client-side navigation and the lock re-applies on
+   * mount. A cold load has no user activation yet, so we retry once on the
+   * first gesture — the only moment a browser will grant fullscreen.
    */
-  const lockLandscape = useCallback(async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen({
-          navigationUI: "hide",
-        });
-      }
-    } catch {
-      // Without a user gesture the browser rejects this; retry on first input.
-      return;
-    }
-
-    try {
-      const orientation = window.screen?.orientation as
-        | LockableOrientation
-        | undefined;
-      await orientation?.lock?.("landscape");
-    } catch {
-      // Some browsers refuse the lock even in fullscreen; the gate still shows.
-    }
-  }, []);
-
   useEffect(() => {
     void lockLandscape();
 
     const onFirstGesture = () => {
-      void lockLandscape();
+      if (!isFullscreen()) void lockLandscape();
       window.removeEventListener("pointerdown", onFirstGesture, true);
       window.removeEventListener("keydown", onFirstGesture, true);
     };
@@ -341,30 +358,16 @@ export function LeanbotController() {
     } catch {
       // No active connection: still leave the controller cleanly.
     }
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // Fullscreen may already be released by the browser.
-    }
-    try {
-      const orientation = window.screen?.orientation as
-        | LockableOrientation
-        | undefined;
-      orientation?.unlock?.();
-    } catch {
-      // Orientation unlock is best-effort.
-    }
-    window.location.href = "/";
-  }, [disconnect]);
+    await unlockLandscape();
+    window.location.assign("/");
+  }, [disconnect, unlockLandscape]);
 
   return (
     <main className="controller-shell gap-4 md:gap-5">
       {/* ============================================================== */}
       {/* Top bar: connection / robot status / ultrasonic distance / exit  */}
       {/* ============================================================== */}
-      <header className="grid h-16 shrink-0 grid-cols-[1.2fr_1fr_0.9fr_auto] gap-3 md:h-[68px] md:gap-5">
+      <header className="grid h-16 shrink-0 grid-cols-[1.2fr_1fr_0.9fr_auto_auto] gap-3 md:h-[68px] md:gap-5">
         <button
           type="button"
           onClick={handleBluetoothCard}
@@ -376,8 +379,8 @@ export function LeanbotController() {
           }`}
           aria-label={
             connected
-              ? `Putuskan koneksi Bluetooth dari ${deviceName ?? "Leanbot"}`
-              : "Hubungkan ke Leanbot lewat Bluetooth"
+              ? `Disconnect Bluetooth from ${deviceName ?? "Leanbot"}`
+              : "Connect to Leanbot over Bluetooth"
           }
           aria-busy={busyScanning || busyPairing}
         >
@@ -388,7 +391,7 @@ export function LeanbotController() {
             {connected ? (
               <span className="flex items-center gap-1 text-[8px] font-black uppercase leading-none tracking-[0.1em] text-ink/70 md:text-[9px]">
                 <DisconnectGlyph className="h-3 w-3" />
-                Putuskan
+                Disconnect
               </span>
             ) : (
               <span
@@ -422,10 +425,10 @@ export function LeanbotController() {
 
         <section
           className="nb-card flex min-w-0 flex-col justify-between gap-1.5 px-3 py-2 md:px-4 md:py-2.5"
-          aria-label="Status robot"
+          aria-label="Robot status"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="label-xs">Status Robot</span>
+            <span className="label-xs">Robot Status</span>
             <span
               aria-hidden="true"
               className={`h-2 w-2 shrink-0 border border-ink ${
@@ -442,7 +445,7 @@ export function LeanbotController() {
           className={`flex min-w-0 flex-col justify-between gap-1.5 border-[3px] border-ink px-3 py-2 shadow-brutal transition-colors duration-150 md:px-4 md:py-2.5 ${
             distance.danger ? "bg-accent-red text-white" : "bg-surface text-ink"
           }`}
-          aria-label={`Jarak ultrasonik ${distance.text}`}
+          aria-label={`Ultrasonic distance ${distance.text}`}
           aria-live="polite"
         >
           <div className="flex items-center justify-between gap-2">
@@ -451,7 +454,7 @@ export function LeanbotController() {
                 distance.danger ? "text-white/75" : "text-ink/55"
               }`}
             >
-              Ultrasonik
+              Ultrasonic
             </span>
             <span
               aria-hidden="true"
@@ -469,15 +472,37 @@ export function LeanbotController() {
 
         <button
           type="button"
+          onClick={() => void (locked ? unlockLandscape() : lockLandscape())}
+          aria-pressed={locked}
+          aria-label={
+            locked
+              ? "Unlock screen and leave fullscreen"
+              : "Lock to landscape fullscreen"
+          }
+          className={`nb-btn flex shrink-0 flex-col items-center justify-center gap-1 px-3 py-2 text-ink md:px-4 ${
+            locked ? "bg-accent-green" : "bg-surface"
+          }`}
+        >
+          <LockGlyph
+            locked={locked}
+            className="h-4 w-4 md:h-[18px] md:w-[18px]"
+          />
+          <span className="text-[8px] font-black uppercase leading-none tracking-[0.12em] md:text-[9px]">
+            {locked ? "Locked" : "Lock"}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setExitOpen(true)}
-          aria-label="Keluar dari mode controller"
+          aria-label="Exit controller mode"
           className="nb-btn flex shrink-0 flex-col items-center justify-center gap-1 bg-surface px-3 py-2 text-ink md:px-4"
         >
           <span aria-hidden="true" className="text-sm font-black leading-none">
             ✕
           </span>
           <span className="text-[8px] font-black uppercase leading-none tracking-[0.12em] md:text-[9px]">
-            Keluar
+            Exit
           </span>
         </button>
       </header>
@@ -495,7 +520,7 @@ export function LeanbotController() {
                 <button
                   key={direction}
                   type="button"
-                  aria-label={`${ui.label}, tahan untuk bergerak`}
+                  aria-label={`${ui.label}, hold to move`}
                   aria-pressed={active}
                   data-command={ui.command}
                   onPointerDown={(event) => {
@@ -537,7 +562,7 @@ export function LeanbotController() {
             <button
               type="button"
               onClick={handleTurn}
-              aria-label="Putar 360 derajat"
+              aria-label="Spin 360 degrees"
               className={`nb-btn col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 bg-accent-yellow px-1 py-1 text-ink ${
                 turnActive
                   ? "is-active bg-accent-blue text-white"
@@ -548,7 +573,7 @@ export function LeanbotController() {
                 360°
               </span>
               <span className="text-[9px] font-extrabold uppercase leading-none tracking-[0.08em] md:text-[10px]">
-                Putar
+                Spin
               </span>
             </button>
           </div>
@@ -564,7 +589,7 @@ export function LeanbotController() {
                   className="h-2 w-2 border border-ink bg-accent-yellow"
                 />
                 <h2 className="text-[10px] font-extrabold uppercase leading-none tracking-[0.16em] md:text-xs">
-                  Kecepatan
+                  Speed
                 </h2>
               </div>
               <span
@@ -583,7 +608,7 @@ export function LeanbotController() {
               value={speed}
               onChange={(event) => setSpeed(Number(event.target.value))}
               className="speed-slider"
-              aria-label={`Kecepatan motor: ${speed}`}
+              aria-label={`Motor speed: ${speed}`}
               aria-valuetext={`${speed}`}
             />
           </section>
@@ -601,7 +626,7 @@ export function LeanbotController() {
               }`}
             >
               <span className="text-xs font-black uppercase leading-none tracking-[0.02em] md:text-sm">
-                Anti-Tabrak
+                Anti-Collision
               </span>
               <span
                 aria-hidden="true"
@@ -647,7 +672,7 @@ export function LeanbotController() {
               type="button"
               onClick={openGripper}
               aria-pressed={gripperState === "open"}
-              aria-label="Buka capit (O)"
+              aria-label="Open gripper (O)"
               className={`nb-btn flex min-h-0 min-w-0 items-center justify-center px-1 py-1 ${
                 gripperState === "open"
                   ? "bg-accent-purple text-white"
@@ -655,7 +680,7 @@ export function LeanbotController() {
               }`}
             >
               <span className="text-[13px] font-black uppercase leading-none md:text-base">
-                Buka Capit
+                Open Gripper
               </span>
             </button>
 
@@ -663,7 +688,7 @@ export function LeanbotController() {
               type="button"
               onClick={closeGripper}
               aria-pressed={gripperState === "closed"}
-              aria-label="Tutup capit (C)"
+              aria-label="Close gripper (C)"
               className={`nb-btn flex min-h-0 min-w-0 items-center justify-center px-1 py-1 ${
                 gripperState === "closed"
                   ? "bg-accent-purple text-white"
@@ -671,7 +696,7 @@ export function LeanbotController() {
               }`}
             >
               <span className="text-[13px] font-black uppercase leading-none md:text-base">
-                Tutup Capit
+                Close Gripper
               </span>
             </button>
 
@@ -708,9 +733,9 @@ export function LeanbotController() {
             type="button"
             onClick={clearError}
             className="shrink-0 border-2 border-white bg-transparent px-1.5 py-0.5 text-[9px] font-black uppercase leading-none text-white active:translate-x-0.5 active:translate-y-0.5"
-            aria-label="Tutup pesan kesalahan"
+            aria-label="Dismiss error message"
           >
-            Tutup
+            Dismiss
           </button>
         </div>
       ) : null}
@@ -720,9 +745,9 @@ export function LeanbotController() {
         open={exitOpen}
         danger
         busy={busy}
-        title="Keluar dari mode controller?"
-        body="Koneksi robot akan dihentikan dan orientasi layar dikembalikan."
-        confirmLabel="Ya, Keluar"
+        title="Exit controller mode?"
+        body="The robot connection will stop and screen orientation will be restored."
+        confirmLabel="Yes, Exit"
         onConfirm={() => void confirmExit()}
         onCancel={() => setExitOpen(false)}
       />
@@ -731,9 +756,9 @@ export function LeanbotController() {
       <ConfirmModal
         open={disconnectOpen}
         busy={busy}
-        title={`Putuskan koneksi Bluetooth dari ${deviceName ?? "Leanbot"}?`}
-        body="Perintah stop dikirim lebih dulu, lalu robot terputus dan kembali ke status siap dihubungkan."
-        confirmLabel="Putuskan"
+        title={`Disconnect Bluetooth from ${deviceName ?? "Leanbot"}?`}
+        body="A stop command is sent first, then the robot disconnects and returns to ready-to-connect."
+        confirmLabel="Disconnect"
         onConfirm={() => void confirmDisconnect()}
         onCancel={() => setDisconnectOpen(false)}
       />
@@ -745,7 +770,7 @@ export function LeanbotController() {
         className="portrait-gate fixed inset-0 z-[100] flex-col items-center justify-center gap-5 bg-paper px-6 py-8 text-center"
         role="alertdialog"
         aria-modal="true"
-        aria-label="Mode landscape terkunci"
+        aria-label="Landscape mode locked"
       >
         <div className="absolute inset-x-0 top-0 h-3 border-b-[3px] border-ink bg-accent-yellow" />
         <div className="absolute inset-x-0 bottom-0 h-3 border-t-[3px] border-ink bg-accent-yellow" />
@@ -762,24 +787,24 @@ export function LeanbotController() {
 
         <div className="flex items-center gap-2 border-[3px] border-ink bg-ink px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-accent-yellow">
           <span className="h-1.5 w-1.5 animate-blink bg-accent-yellow" />
-          Orientasi terkunci / landscape
+          Orientation locked / landscape
         </div>
 
         <h2 className="max-w-sm text-[clamp(1.35rem,5.5vw,1.9rem)] font-black uppercase leading-[1.05] tracking-[-0.03em]">
-          Mode Landscape Terkunci — Putar Perangkat ke Posisi Horizontal
+          Landscape Mode Locked — Turn Your Device Horizontal
         </h2>
 
         <p className="max-w-xs text-[12px] font-medium leading-relaxed text-ink/55">
-          Controller ini dirancang untuk dua ibu jari. Putar HP ke posisi
-          horizontal agar D-Pad dan panel aktuator dapat diakses sekaligus.
+          This controller is built for two thumbs. Turn your phone horizontal so
+          the D-Pad and actuator panel are reachable at once.
         </p>
 
         <button
           type="button"
-          onClick={() => void requestLandscape()}
+          onClick={() => void lockLandscape()}
           className="nb-btn bg-accent-yellow px-5 py-3 text-[11px] font-black uppercase tracking-[0.03em]"
         >
-          Coba Fullscreen Landscape
+          Try Fullscreen Landscape
         </button>
 
         {landscapeMessage ? (

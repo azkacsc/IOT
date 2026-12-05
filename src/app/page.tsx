@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
+import { LeanbotModel } from "@/components/LeanbotModel";
 import { OpenControllerButton } from "@/components/OpenControllerButton";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "Leanbot BLE Controller",
   description:
-    "Web controller Leanbot tanpa server perantara: Web Bluetooth, proteksi ultrasonik, kendali motor & capit, dan offline cache PWA.",
+    "Serverless web controller for Leanbot: Web Bluetooth, ultrasonic protection, motor & gripper control, and PWA offline cache.",
 };
 
 const TX_COMMANDS = [
-  { key: "F", label: "Maju", detail: "Tahan" },
-  { key: "B", label: "Mundur", detail: "Tahan" },
-  { key: "L", label: "Rotasi kiri", detail: "Tahan" },
-  { key: "R", label: "Rotasi kanan", detail: "Tahan" },
-  { key: "S", label: "Stop", detail: "Lepas" },
-  { key: "T", label: "Putar 360°", detail: "Sekali" },
-  { key: "O", label: "Buka capit", detail: "Aktuator" },
-  { key: "C", label: "Tutup capit", detail: "Aktuator" },
-  { key: "V", label: "Kecepatan", detail: "300–2000" },
-  { key: "A", label: "Anti-tabrak", detail: "ON / OFF" },
+  { key: "F", label: "Forward", detail: "Hold" },
+  { key: "B", label: "Backward", detail: "Hold" },
+  { key: "L", label: "Rotate left", detail: "Hold" },
+  { key: "R", label: "Rotate right", detail: "Hold" },
+  { key: "S", label: "Stop", detail: "Release" },
+  { key: "T", label: "Spin 360°", detail: "Once" },
+  { key: "O", label: "Open gripper", detail: "Actuator" },
+  { key: "C", label: "Close gripper", detail: "Actuator" },
+  { key: "V", label: "Speed", detail: "300–2000" },
+  { key: "A", label: "Anti-collision", detail: "ON / OFF" },
   { key: "M", label: "Line follow", detail: "ON / OFF" },
   { key: "H", label: "Heartbeat", detail: "300 ms" },
 ];
@@ -25,29 +27,29 @@ const TX_COMMANDS = [
 const FEATURES = [
   {
     index: "01",
-    title: "Bluetooth langsung",
-    body: "Web Bluetooth membuka jalur BLE dari browser ke Leanbot. Tanpa MQTT, tanpa backend, tanpa server perantara yang harus tetap hidup.",
+    title: "Direct Bluetooth",
+    body: "Web Bluetooth opens a BLE channel straight from the browser to Leanbot. No MQTT, no backend, no middle server that has to stay alive.",
     tag: "GATT / BLE",
     accent: "bg-accent-yellow",
   },
   {
     index: "02",
-    title: "Anti-tabrak ultrasonik",
-    body: "Telemetri D<angka> dibaca real-time dari Leanbot.pingCm(). Di bawah 15 cm panel jarak berubah merah dan proteksi firmware tetap siaga.",
+    title: "Ultrasonic anti-collision",
+    body: "Telemetry D<number> is read in real time from Leanbot.pingCm(). Under 15 cm the distance panel turns red and the firmware protection stays armed.",
     tag: "D<cm> / GUARD",
     accent: "bg-accent-red text-white",
   },
   {
     index: "03",
-    title: "Motor & capit presisi",
-    body: "Kendali LbMotion lewat D-Pad dengan heartbeat failsafe 300 ms, plus LbGripper untuk membuka atau menutup capit dari layar sentuh.",
+    title: "Precise motors & gripper",
+    body: "Drive LbMotion from the D-Pad with a 300 ms heartbeat failsafe, plus LbGripper to open or close the gripper from the touch screen.",
     tag: "LbMotion / LbGripper",
     accent: "bg-accent-green",
   },
   {
     index: "04",
-    title: "Offline cache total",
-    body: "Service Worker menyimpan /controller beserta seluruh chunk-nya, jadi control deck tetap terbuka tanpa internet. Halaman pengantar ini tetap butuh koneksi.",
+    title: "Full offline cache",
+    body: "The Service Worker stores /controller and every one of its chunks, so the control deck still opens without internet. This landing page still needs a connection.",
     tag: "SW / MANIFEST",
     accent: "bg-accent-purple text-white",
   },
@@ -56,55 +58,32 @@ const FEATURES = [
 const STEPS = [
   {
     number: "01",
-    title: "Siapkan Leanbot",
-    body: "Nyalakan robot dan pastikan modul BLE LB555870 belum terikat ke perangkat lain. Aktifkan Bluetooth pada HP atau laptop.",
+    title: "Prepare Leanbot",
+    body: "Power the robot on and make sure the LB555870 BLE module isn't bound to another device. Turn on Bluetooth on your phone or laptop.",
   },
   {
     number: "02",
-    title: "Connect & pairing",
-    body: "Tekan tombol Connect, pilih Leanbot dari chooser Web Bluetooth, lalu izinkan akses. Aplikasi mencari karakteristik write dan notify secara otomatis.",
+    title: "Connect & pair",
+    body: "Tap the Connect button, pick Leanbot in the Web Bluetooth chooser, then allow access. The app finds the write and notify characteristics automatically.",
   },
   {
     number: "03",
-    title: "Kendalikan",
-    body: "Tahan tombol arah untuk bergerak — heartbeat H dikirim tiap 300 ms dan S otomatis saat dilepas. Sesuaikan kecepatan, guard, line follower, dan capit.",
+    title: "Take control",
+    body: "Hold a direction button to move — heartbeat H is sent every 300 ms and S fires automatically when you let go. Dial in speed, guard, line follower, and gripper.",
   },
 ];
 
-function BluetoothGlyph({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      className={className}
-    >
-      <path d="M7 7l10 10-5 4V3l5 4L7 17" />
-      <path d="M3 12h4" />
-    </svg>
-  );
-}
-
-function ArrowGlyph({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      className={className}
-    >
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    </svg>
-  );
-}
+const MARQUEE = [
+  "Serial BLE",
+  "F · B · L · R · S",
+  "T · O · C",
+  "V300–V2000",
+  "A1 / A0",
+  "M1 / M0",
+  "H / 300 ms",
+  "RX: D<cm>",
+  "No server · No cloud",
+];
 
 export default function HomePage() {
   return (
@@ -112,31 +91,32 @@ export default function HomePage() {
       {/* ---------------------------------------------------------------- */}
       {/* Nav                                                              */}
       {/* ---------------------------------------------------------------- */}
-      <header className="border-b-[3px] border-ink">
-        <div className="landing-header-inner mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4 md:px-12 md:py-5">
+      <header className="sticky top-0 z-40 border-b-[3px] border-ink bg-paper">
+        <div className="landing-header-inner flex w-full items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4 md:px-10 md:py-5 lg:px-16">
           <a
             href="/"
-            className="group flex items-center gap-3"
-            aria-label="Leanbot BLE Controller — beranda"
+            className="group flex min-w-0 items-center gap-3"
+            aria-label="Leanbot BLE Controller — home"
           >
-            <span className="grid h-11 w-11 place-items-center border-[3px] border-ink bg-accent-yellow text-xl font-black shadow-brutal-sm transition-transform group-hover:-translate-y-0.5">
+            <span className="grid h-11 w-11 shrink-0 place-items-center border-[3px] border-ink bg-accent-yellow text-xl font-black shadow-brutal-sm transition-transform group-hover:-translate-y-0.5">
               LB
             </span>
-            <span className="leading-none">
+            <span className="min-w-0 leading-none">
               <span className="block text-sm font-black uppercase tracking-[0.14em]">
                 Leanbot
               </span>
-              <span className="mt-1 block text-[9px] font-bold uppercase tracking-[0.22em] text-ink/50">
+              <span className="mt-1 block truncate text-[9px] font-bold uppercase tracking-[0.22em] text-ink/50">
                 BLE Control Deck / 01
               </span>
             </span>
           </a>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-2 border-[3px] border-ink bg-surface px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.16em] sm:inline-flex">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <span className="hidden items-center gap-2 border-[3px] border-ink bg-surface px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.16em] md:inline-flex">
               <span className="h-2 w-2 animate-blink bg-accent-green" />
               Offline ready
             </span>
+            <ThemeToggle iconOnly />
             <OpenControllerButton variant="nav" label="Controller →" />
           </div>
         </div>
@@ -144,7 +124,7 @@ export default function HomePage() {
 
       {/* Protocol ticker */}
       <div className="landing-ticker border-b-[3px] border-ink bg-ink text-paper">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 text-[9px] font-bold uppercase tracking-[0.18em] sm:px-6 sm:text-[10px]">
+        <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 text-[9px] font-bold uppercase tracking-[0.18em] sm:px-6 sm:text-[10px] lg:px-16">
           <span className="text-accent-yellow">Serial BLE</span>
           <span>F · B · L · R · S</span>
           <span>T · O · C</span>
@@ -160,36 +140,41 @@ export default function HomePage() {
         {/* -------------------------------------------------------------- */}
         {/* Hero                                                           */}
         {/* -------------------------------------------------------------- */}
-        <section className="landing-hero mx-auto grid max-w-6xl items-center gap-10 px-6 py-10 md:px-12 md:py-16 lg:grid-cols-[1.04fr_0.96fr] lg:gap-16">
+        <section className="landing-hero relative flex flex-col overflow-hidden lg:min-h-[calc(100svh-7.25rem)]">
+          <div
+            aria-hidden="true"
+            className="leanbot-fog pointer-events-none absolute inset-0"
+          />
+          <div className="relative grid w-full flex-1 items-center gap-9 px-4 py-9 sm:gap-10 sm:px-6 sm:py-12 md:px-10 md:py-16 lg:grid-cols-[0.92fr_1.08fr] lg:gap-16 lg:px-16">
           <div>
             <div className="landing-hero-eyebrow inline-flex items-center gap-2 border-[3px] border-ink bg-surface px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.18em] shadow-brutal-sm sm:text-[10px]">
               <span className="h-2 w-2 bg-accent-blue" />
-              Web Bluetooth · Tanpa server
+              Web Bluetooth · No server
             </div>
 
             <h1 className="landing-hero-title mt-5 text-[clamp(2.7rem,7vw,5.6rem)] font-black uppercase leading-[0.88] tracking-[-0.055em]">
-              Kendali
+              Control
               <br />
               Leanbot,
               <br />
               <span className="inline-block -rotate-1 border-[3px] border-ink bg-accent-yellow px-2 pb-1 shadow-brutal">
-                tanpa server.
+                without a server.
               </span>
             </h1>
 
             <p className="landing-hero-copy mt-6 max-w-xl text-[15px] font-medium leading-relaxed text-ink/70 sm:text-base">
-              Kirim perintah serial langsung ke Leanbot lewat Web Bluetooth,
-              pantau jarak ultrasonik real-time, lalu kendalikan motor dan capit
-              dari satu tab.
+              Send serial commands straight to Leanbot over Web Bluetooth, watch
+              ultrasonic distance in real time, then drive the motors and gripper
+              from a single tab.
             </p>
 
             <div className="landing-hero-actions mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
               <OpenControllerButton className="w-full sm:w-auto" />
               <a
-                href="#sistem"
+                href="#system"
                 className="nb-btn inline-flex w-full items-center justify-center gap-2 bg-surface px-5 py-4 text-sm font-black uppercase sm:w-auto"
               >
-                Pelajari sistemnya
+                Explore the system
                 <span aria-hidden="true" className="text-base leading-none">
                   ↓
                 </span>
@@ -197,122 +182,37 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Static control deck preview — intentionally non-interactive. */}
-          <div className="landing-preview relative mx-auto w-full max-w-[500px] px-1 pb-5 pt-2 sm:px-3" aria-hidden="true">
-            <div className="absolute -left-2 top-0 z-10 -rotate-3 border-[3px] border-ink bg-accent-blue px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.14em] text-white shadow-brutal-sm">
-              Live BLE / 01
+          {/* Hero visual: the real Leanbot 3D model from the Pythaverse
+              digital twin (see src/lib/leanbot-model.ts), open on a blueprint
+              plane that fades into fog the further it spreads. */}
+          <div className="relative flex min-h-[40vh] w-full items-center justify-center lg:min-h-[60vh]">
+            <div
+              role="img"
+              aria-label="Interactive 3D model of the Leanbot robot"
+              className="relative aspect-[4/3] w-full max-w-[820px]"
+            >
+              <LeanbotModel />
             </div>
-            <div className="nb-card rotate-[0.8deg] p-3 sm:p-4">
-              <div className="mb-3 flex items-center justify-between border-b-[3px] border-ink pb-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-6 w-6 place-items-center border-2 border-ink bg-accent-yellow text-[8px] font-black">
-                    LB
-                  </span>
-                  <span className="text-[10px] font-black uppercase tracking-[0.16em]">
-                    Controller / Landscape
-                  </span>
-                </div>
-                <span className="flex items-center gap-1.5 text-[8px] font-extrabold uppercase tracking-[0.1em]">
-                  <span className="h-1.5 w-1.5 bg-accent-green" />
-                  Linked
+          </div>
+          </div>
+
+          {/* Infinite protocol banner pinned to the foot of the hero */}
+          <div className="marquee relative z-10 w-full overflow-hidden border-t-[3px] border-ink bg-ink text-paper">
+            <div className="marquee-track py-3 text-[10px] font-bold uppercase tracking-[0.2em] sm:text-[11px]">
+              {[0, 1].map((copy) => (
+                <span
+                  key={copy}
+                  aria-hidden={copy === 1}
+                  className="flex shrink-0 items-center"
+                >
+                  {MARQUEE.map((token) => (
+                    <span key={token} className="flex items-center">
+                      <span className="px-5">{token}</span>
+                      <span className="text-accent-yellow">◆</span>
+                    </span>
+                  ))}
                 </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                <div className="border-[3px] border-ink bg-accent-green px-2 py-1.5">
-                  <p className="text-[6px] font-extrabold uppercase tracking-[0.14em]">
-                    Bluetooth
-                  </p>
-                  <p className="mt-0.5 truncate text-[9px] font-black">LB555870</p>
-                </div>
-                <div className="border-[3px] border-ink bg-surface px-2 py-1.5">
-                  <p className="text-[6px] font-extrabold uppercase tracking-[0.14em] text-ink/50">
-                    Status robot
-                  </p>
-                  <p className="mt-0.5 truncate text-[9px] font-black">Maju</p>
-                </div>
-                <div className="border-[3px] border-ink bg-surface px-2 py-1.5">
-                  <p className="text-[6px] font-extrabold uppercase tracking-[0.14em] text-ink/50">
-                    Ultrasonik
-                  </p>
-                  <p className="mt-0.5 truncate text-[9px] font-black tabular-nums">42 cm</p>
-                </div>
-              </div>
-
-              <div className="mt-2 grid grid-cols-[0.95fr_1.05fr] gap-2">
-                <div className="border-[3px] border-ink bg-surface p-2">
-                  <p className="mb-1.5 text-[6px] font-extrabold uppercase tracking-[0.14em] text-ink/45">
-                    Gerak / D-Pad
-                  </p>
-                  <div className="grid aspect-square grid-cols-3 grid-rows-3 gap-1">
-                    <div />
-                    <div className="grid place-items-center border-2 border-ink bg-accent-green text-[10px] font-black">
-                      ▲
-                    </div>
-                    <div />
-                    <div className="grid place-items-center border-2 border-ink bg-surface text-[10px] font-black">
-                      ↺
-                    </div>
-                    <div className="grid place-items-center border-2 border-ink bg-accent-yellow text-[7px] font-black">
-                      360°
-                    </div>
-                    <div className="grid place-items-center border-2 border-ink bg-surface text-[10px] font-black">
-                      ↻
-                    </div>
-                    <div />
-                    <div className="grid place-items-center border-2 border-ink bg-surface text-[10px] font-black">
-                      ▼
-                    </div>
-                    <div />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <div className="border-[3px] border-ink bg-surface p-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[6px] font-extrabold uppercase tracking-[0.13em] text-ink/50">
-                        Kecepatan
-                      </span>
-                      <span className="bg-ink px-1.5 py-0.5 text-[7px] font-black tabular-nums text-accent-yellow">
-                        1000
-                      </span>
-                    </div>
-                    <div className="mt-2 h-2.5 border-2 border-ink bg-paper">
-                      <div className="ml-[38%] h-full w-[12%] border-x-2 border-ink bg-accent-yellow" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <div className="border-2 border-ink bg-accent-blue px-1.5 py-2 text-[6px] font-black uppercase leading-tight text-white">
-                      Anti-tabrak
-                      <br />
-                      ON
-                    </div>
-                    <div className="border-2 border-ink bg-surface px-1.5 py-2 text-[6px] font-black uppercase leading-tight">
-                      Line follow
-                      <br />
-                      OFF
-                    </div>
-                  </div>
-                  <div className="grid flex-1 grid-cols-3 gap-1.5">
-                    <div className="grid place-items-center border-2 border-ink bg-surface text-[6px] font-black uppercase">
-                      Buka
-                    </div>
-                    <div className="grid place-items-center border-2 border-ink bg-surface text-[6px] font-black uppercase">
-                      Tutup
-                    </div>
-                    <div className="grid place-items-center border-2 border-ink bg-accent-red text-[6px] font-black uppercase text-white">
-                      Stop
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="absolute -bottom-1 -right-1 z-10 rotate-2 border-[3px] border-ink bg-accent-yellow px-3 py-2 text-[9px] font-black uppercase tracking-[0.14em] shadow-brutal-sm">
-              No cloud. No lag.
-            </div>
-            <div className="absolute -left-3 bottom-14 z-10 hidden -rotate-6 border-[3px] border-ink bg-surface px-2 py-1 text-[8px] font-black uppercase shadow-brutal-sm sm:block">
-              15 cm guard
+              ))}
             </div>
           </div>
         </section>
@@ -320,20 +220,20 @@ export default function HomePage() {
         {/* -------------------------------------------------------------- */}
         {/* Capabilities                                                   */}
         {/* -------------------------------------------------------------- */}
-        <section id="sistem" className="border-t-[3px] border-ink">
-          <div className="mx-auto max-w-6xl px-6 py-10 md:px-12 md:py-16">
+        <section id="system" className="scroll-mt-24 border-t-[3px] border-ink">
+          <div className="w-full px-4 py-10 sm:px-6 md:px-10 md:py-16 lg:px-16">
             <div className="flex flex-col justify-between gap-4 border-b-[3px] border-ink pb-6 sm:flex-row sm:items-end">
               <div>
-                <p className="label-xs">Sistem / 01</p>
+                <p className="label-xs">System / 01</p>
                 <h2 className="mt-2 text-[clamp(2rem,4.5vw,3.4rem)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
-                  Empat lapisan
+                  Four layers
                   <br />
-                  kendali.
+                  of control.
                 </h2>
               </div>
               <p className="max-w-sm text-sm font-medium leading-relaxed text-ink/60">
-                Dari radio BLE sampai cache browser. Semuanya berjalan di satu
-                tab, tanpa instalasi aplikasi native dan tanpa perantara.
+                From the BLE radio down to the browser cache. Everything runs in a
+                single tab, with no native install and no middleman.
               </p>
             </div>
 
@@ -370,29 +270,29 @@ export default function HomePage() {
         {/* -------------------------------------------------------------- */}
         {/* Protocol                                                       */}
         {/* -------------------------------------------------------------- */}
-        <section className="border-t-[3px] border-ink bg-surface">
-          <div className="mx-auto max-w-6xl px-6 py-10 md:px-12 md:py-16">
+        <section id="protocol" className="scroll-mt-24 border-t-[3px] border-ink bg-surface">
+          <div className="w-full px-4 py-10 sm:px-6 md:px-10 md:py-16 lg:px-16">
             <div className="grid gap-8 lg:grid-cols-[0.78fr_1.22fr] lg:gap-12">
               <div>
-                <p className="label-xs">Protokol / 02</p>
+                <p className="label-xs">Protocol / 02</p>
                 <h2 className="mt-2 text-[clamp(2rem,4.5vw,3.4rem)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
                   Serial
                   <br />
                   BLE,
                   <br />
-                  <span className="inline-block bg-accent-yellow px-1">apa adanya.</span>
+                  <span className="inline-block bg-accent-yellow px-1">as it is.</span>
                 </h2>
                 <p className="mt-5 max-w-md text-sm font-medium leading-relaxed text-ink/60">
-                  Perintah TX ditulis sebagai karakter ke characteristic yang
-                  mendukung <strong className="text-ink">write</strong> atau{" "}
+                  TX commands are written as characters to the characteristic that
+                  supports <strong className="text-ink">write</strong> or{" "}
                   <strong className="text-ink">writeWithoutResponse</strong>.
-                  Telemetri RX masuk lewat <strong className="text-ink">notify</strong>{" "}
-                  dengan format satu baris.
+                  RX telemetry arrives over{" "}
+                  <strong className="text-ink">notify</strong> as a single line.
                 </p>
 
                 <div className="mt-6 space-y-3">
                   <div className="border-[3px] border-ink bg-paper p-4 shadow-brutal-sm">
-                    <p className="label-xs">Service UUID aktif</p>
+                    <p className="label-xs">Active service UUID</p>
                     <code className="mt-2 block break-all text-[11px] font-bold leading-relaxed text-ink/80">
                       0000ffe0-0000-1000-8000-00805f9b34fb
                       <br />
@@ -401,11 +301,11 @@ export default function HomePage() {
                   </div>
                   <div className="flex items-center justify-between border-[3px] border-ink bg-accent-yellow p-4">
                     <div>
-                      <p className="label-xs text-ink/60">Telemetri RX</p>
+                      <p className="label-xs text-ink/60">RX telemetry</p>
                       <code className="mt-1 block text-lg font-black">D45\n</code>
                     </div>
                     <div className="border-[3px] border-ink bg-ink px-3 py-2 text-[10px] font-black uppercase text-accent-yellow">
-                      &lt; 15 cm = BAHAYA
+                      &lt; 15 cm = DANGER
                     </div>
                   </div>
                 </div>
@@ -443,12 +343,12 @@ export default function HomePage() {
                     </span>
                   </div>
                   <p className="mt-2 text-sm font-medium leading-relaxed text-paper/80">
-                    Selama tombol arah ditahan,{" "}
+                    While a direction button is held,{" "}
                     <code className="bg-paper/10 px-1.5 py-0.5 font-bold text-paper">H</code>{" "}
-                    dikirim tiap 300 ms. Lepas jari →{" "}
+                    is sent every 300 ms. Lift your finger →{" "}
                     <code className="bg-paper/10 px-1.5 py-0.5 font-bold text-paper">S</code>{" "}
-                    langsung dikirim. Jika heartbeat berhenti, firmware auto-stop
-                    sebelum robot menabrak apa pun.
+                    is sent immediately. If the heartbeat stops, firmware auto-stops
+                    before the robot hits anything.
                   </p>
                 </div>
               </div>
@@ -459,20 +359,20 @@ export default function HomePage() {
         {/* -------------------------------------------------------------- */}
         {/* Steps                                                          */}
         {/* -------------------------------------------------------------- */}
-        <section className="border-t-[3px] border-ink">
-          <div className="mx-auto max-w-6xl px-6 py-10 md:px-12 md:py-16">
+        <section id="steps" className="scroll-mt-24 border-t-[3px] border-ink">
+          <div className="w-full px-4 py-10 sm:px-6 md:px-10 md:py-16 lg:px-16">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <p className="label-xs">Urutan / 03</p>
+                <p className="label-xs">Sequence / 03</p>
                 <h2 className="mt-2 text-[clamp(2rem,4.5vw,3.4rem)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
-                  Tiga langkah,
+                  Three steps,
                   <br />
-                  satu controller.
+                  one controller.
                 </h2>
               </div>
-              <div className="inline-flex items-center gap-2 border-[3px] border-ink bg-accent-green px-3 py-2 text-[9px] font-black uppercase tracking-[0.12em] shadow-brutal-sm">
+              <div className="inline-flex items-center gap-2 self-start border-[3px] border-ink bg-accent-green px-3 py-2 text-[9px] font-black uppercase tracking-[0.12em] shadow-brutal-sm">
                 <span className="h-2 w-2 bg-ink" />
-                Tanpa pairing PIN
+                No pairing PIN
               </div>
             </div>
 
@@ -509,37 +409,110 @@ export default function HomePage() {
             <div className="mt-5 grid gap-5 border-[3px] border-ink bg-accent-yellow p-5 shadow-brutal sm:grid-cols-[1fr_auto] sm:items-center sm:p-6">
               <div>
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-ink/50">
-                  Kompatibilitas
+                  Compatibility
                 </p>
                 <p className="mt-1.5 max-w-2xl text-sm font-semibold leading-relaxed text-ink/80">
-                  Web Bluetooth membutuhkan Chrome atau Edge terbaru dan konteks
-                  aman (HTTPS atau localhost). Di Android, aktifkan Bluetooth dan
-                  izin Nearby Devices. iOS belum mendukung Web Bluetooth.
+                  Web Bluetooth needs a recent Chrome or Edge and a secure context
+                  (HTTPS or localhost). On Android, enable Bluetooth and the Nearby
+                  Devices permission. iOS doesn&apos;t support Web Bluetooth yet.
                 </p>
               </div>
-              <OpenControllerButton variant="footer" label="Mulai kendali →" />
+              <OpenControllerButton
+                variant="footer"
+                label="Start controlling →"
+                className="w-full sm:w-auto"
+              />
             </div>
           </div>
         </section>
       </main>
 
+      {/* ---------------------------------------------------------------- */}
+      {/* Footer                                                           */}
+      {/* ---------------------------------------------------------------- */}
       <footer className="border-t-[3px] border-ink bg-ink text-paper">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-6 text-[9px] font-bold uppercase tracking-[0.16em] sm:flex-row sm:items-center sm:justify-between md:px-12">
-          <div className="flex items-center gap-3">
-            <span className="grid h-8 w-8 place-items-center border-2 border-paper bg-accent-yellow text-[10px] font-black text-ink">
-              LB
-            </span>
-            <span>Leanbot BLE Controller / V1.0</span>
+        <div className="w-full px-4 py-11 sm:px-6 sm:py-14 md:px-10 lg:px-16">
+          <div className="grid gap-9 sm:grid-cols-2 md:grid-cols-[1.5fr_1fr_1.1fr] md:gap-12">
+            {/* Brand */}
+            <div className="sm:col-span-2 md:col-span-1">
+              <div className="flex items-center gap-3">
+                <span className="grid h-12 w-12 place-items-center border-[3px] border-paper bg-accent-yellow text-base font-black text-ink shadow-brutal-sm">
+                  LB
+                </span>
+                <span className="text-xl font-black uppercase tracking-[0.1em]">
+                  Leanbot
+                </span>
+              </div>
+              <p className="mt-4 max-w-sm text-[13px] font-medium normal-case leading-relaxed tracking-normal text-paper/70">
+                A Web Bluetooth control deck for the Leanbot educational robot.
+                It runs entirely in the browser, works offline, and needs no
+                server in the middle.
+              </p>
+              <div className="mt-5 inline-flex items-center gap-2 border-2 border-paper/40 px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.16em]">
+                <span className="h-1.5 w-1.5 animate-blink bg-accent-green" />
+                Offline first · PWA
+              </div>
+            </div>
+
+            {/* Navigate */}
+            <nav aria-label="Footer navigation">
+              <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-paper/45">
+                Navigate
+              </p>
+              <ul className="mt-4 space-y-3 text-[13px] font-bold uppercase tracking-[0.05em]">
+                <li>
+                  <a className="transition-colors hover:text-accent-yellow" href="/">
+                    Home
+                  </a>
+                </li>
+                <li>
+                  <a className="transition-colors hover:text-accent-yellow" href="/controller">
+                    Controller
+                  </a>
+                </li>
+                <li>
+                  <a className="transition-colors hover:text-accent-yellow" href="/#system">
+                    System
+                  </a>
+                </li>
+                <li>
+                  <a className="transition-colors hover:text-accent-yellow" href="/#protocol">
+                    Protocol
+                  </a>
+                </li>
+                <li>
+                  <a className="transition-colors hover:text-accent-yellow" href="/#steps">
+                    Steps
+                  </a>
+                </li>
+              </ul>
+            </nav>
+
+            {/* Stack */}
+            <div>
+              <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-paper/45">
+                Under the hood
+              </p>
+              <ul className="mt-4 space-y-3 text-[13px] font-medium tracking-normal text-paper/75">
+                <li>Next.js · Static Export</li>
+                <li>Web Bluetooth · GATT / BLE</li>
+                <li>Service Worker · Offline Cache</li>
+                <li>PWA · Landscape Standalone</li>
+              </ul>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-paper/50">
-            <a className="hover:text-accent-yellow" href="/controller">
-              /controller
-            </a>
-            <span>Next.js · Static Export · PWA</span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 bg-accent-green" />
-              Offline first
-            </span>
+
+          {/* Bottom bar */}
+          <div className="mt-11 flex flex-col gap-4 border-t-2 border-paper/20 pt-7 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.12em]">
+              © 2026{" "}
+              <span className="text-accent-yellow">
+                Azka Chirza Saifani Chasan
+              </span>
+            </p>
+            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-paper/45">
+              Leanbot BLE Controller / V1.0 · All rights reserved
+            </p>
           </div>
         </div>
       </footer>

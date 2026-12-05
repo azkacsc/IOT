@@ -3,14 +3,48 @@
 @tailwind utilities;
 
 :root {
-  --paper: #f4f3ee;
-  --surface: #ffffff;
-  --ink: #111111;
+  /* Theme-token channels (RGB) — consumed by Tailwind via rgb(var(--x)). */
+  --paper: 244 243 238;
+  --surface: 255 255 255;
+  --ink: 17 17 17;
+
+  /* Accents stay fixed across themes. */
   --yellow: #ffdf00;
   --blue: #3b82f6;
   --green: #22c55e;
   --purple: #a855f7;
   --red: #ef4444;
+
+  color-scheme: light;
+}
+
+.dark {
+  --paper: 15 15 15;
+  --surface: 26 26 26;
+  --ink: 245 245 245;
+
+  color-scheme: dark;
+}
+
+/* In dark mode the accent surfaces stay bright, so their text must stay dark
+   regardless of the (now light) ink token. */
+.dark .bg-accent-yellow,
+.dark .bg-accent-green {
+  color: #111111;
+}
+
+/* Inherited muted-ink descendants on those bright surfaces must darken too,
+   except elements that bring their own background (e.g. the bordered icon
+   inside a yellow call-to-action). */
+.dark .bg-accent-yellow :is(.label-xs, [class*="text-ink"]):not([class*="bg-surface"]):not([class*="bg-paper"]):not([class*="bg-ink"]),
+.dark .bg-accent-green :is(.label-xs, [class*="text-ink"]):not([class*="bg-surface"]):not([class*="bg-paper"]):not([class*="bg-ink"]) {
+  color: rgba(17, 17, 17, 0.75);
+}
+
+/* Accent-yellow is used as text on the (now light) inverted ink panels,
+   including on hover variants. */
+.dark [class*="text-accent-yellow"] {
+  color: #a16207;
 }
 
 * {
@@ -25,19 +59,20 @@ html {
 
 body {
   min-height: 100%;
-  background-color: var(--paper);
-  color: var(--ink);
+  background-color: rgb(var(--paper));
+  color: rgb(var(--ink));
   font-family: "Space Grotesk", system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", monospace;
   font-synthesis-weight: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
 }
 
 ::selection {
   background: var(--yellow);
-  color: var(--ink);
+  color: #111111;
 }
 
 @layer components {
@@ -53,11 +88,43 @@ body {
   .nb-btn:active,
   .nb-btn.is-active {
     transform: translate(3px, 3px);
-    box-shadow: 1px 1px 0px #111111;
+    box-shadow: 1px 1px 0px rgb(var(--ink));
   }
 
   .label-xs {
     @apply text-[9px] font-extrabold uppercase leading-none tracking-[0.18em] text-ink/55 sm:text-[10px];
+  }
+
+  /* Blueprint backdrop for the hero's Leanbot 3D stage: faint grid over a
+     soft radial light, both driven by the theme tokens. */
+  .leanbot-stage {
+    background-color: rgb(var(--paper));
+    background-image:
+      linear-gradient(rgb(var(--ink) / 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--ink) / 0.06) 1px, transparent 1px),
+      radial-gradient(72% 62% at 50% 32%, rgb(var(--surface)) 0%, rgb(var(--paper)) 76%);
+    background-size: 22px 22px, 22px 22px, 100% 100%;
+  }
+
+  /* Blueprint plane behind the hero. A dense fine grid (20 px) plus a coarser
+     major grid (100 px), masked on all four sides — horizontal fade on the
+     left and right edges, vertical fade top and bottom — so the lines spread
+     wide and dissolve into fog before every edge. */
+  .leanbot-fog {
+    background-image:
+      linear-gradient(rgb(var(--ink) / 0.12) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--ink) / 0.12) 1px, transparent 1px),
+      linear-gradient(rgb(var(--ink) / 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--ink) / 0.06) 1px, transparent 1px);
+    background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+    -webkit-mask-image:
+      linear-gradient(90deg, transparent 0%, #000 9%, #000 74%, transparent 100%),
+      linear-gradient(180deg, transparent 0%, #000 13%, #000 84%, transparent 100%);
+    mask-image:
+      linear-gradient(90deg, transparent 0%, #000 9%, #000 74%, transparent 100%),
+      linear-gradient(180deg, transparent 0%, #000 13%, #000 84%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
   }
 
   .controller-shell {
@@ -136,8 +203,8 @@ button {
 .speed-slider::-webkit-slider-runnable-track {
   width: 100%;
   height: 14px;
-  background: var(--paper);
-  border: 3px solid var(--ink);
+  background: rgb(var(--paper));
+  border: 3px solid rgb(var(--ink));
   border-radius: 0;
   box-sizing: border-box;
 }
@@ -149,17 +216,17 @@ button {
   height: 28px;
   margin-top: -10px;
   background: var(--yellow);
-  border: 3px solid var(--ink);
+  border: 3px solid rgb(var(--ink));
   border-radius: 0;
-  box-shadow: 2px 2px 0px var(--ink);
+  box-shadow: 2px 2px 0px rgb(var(--ink));
   box-sizing: border-box;
 }
 
 .speed-slider::-moz-range-track {
   width: 100%;
   height: 14px;
-  background: var(--paper);
-  border: 3px solid var(--ink);
+  background: rgb(var(--paper));
+  border: 3px solid rgb(var(--ink));
   border-radius: 0;
   box-sizing: border-box;
 }
@@ -174,14 +241,14 @@ button {
   width: 24px;
   height: 28px;
   background: var(--yellow);
-  border: 3px solid var(--ink);
+  border: 3px solid rgb(var(--ink));
   border-radius: 0;
-  box-shadow: 2px 2px 0px var(--ink);
+  box-shadow: 2px 2px 0px rgb(var(--ink));
   box-sizing: border-box;
 }
 
 .speed-slider:active::-webkit-slider-thumb {
-  box-shadow: 1px 1px 0px var(--ink);
+  box-shadow: 1px 1px 0px rgb(var(--ink));
 }
 
 /* Compact landing for landscape phones and other short viewports. */
@@ -281,6 +348,22 @@ button {
     min-height: 38px;
     padding: 8px 12px;
   }
+}
+
+@keyframes leanbot-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: leanbot-marquee 34s linear infinite;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
